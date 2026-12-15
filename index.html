@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Liga PYA FIFA</title>
-    <!-- RECOVERY_SAFE_FIREBASE_BUILD_2026-10-02 -->
+    <!-- RECOVERY_SAFE_SUPABASE_BUILD_2026-12-15 -->
 
     <script>
         // El modo oscuro es la preferencia predeterminada.
@@ -18,6 +18,9 @@
         }
     </script>
     
+    <!-- Supabase SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     
@@ -54,15 +57,24 @@
                     <i class="fa-solid fa-lock"></i>
                     <span id="admin-auth-label" class="hidden sm:inline text-xs font-bold">Administrador</span>
                 </button>
+                <button onclick="signOutAdmin()" id="admin-signout-btn" class="admin-visible ml-1 h-8 px-3 justify-center items-center gap-2 rounded-full border border-red-300/50 bg-red-900/30 text-white hover:bg-red-800/60 transition-colors shadow-sm" title="Cerrar sesión de administrador">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span class="hidden sm:inline text-xs font-bold">Cerrar sesión</span>
+                </button>
                 <button onclick="exportLeagueBackup()" class="admin-visible ml-1 w-8 h-8 justify-center items-center rounded-full bg-sky-600 text-white hover:bg-sky-700 transition-colors shadow-sm" title="Descargar copia JSON">
                     <i class="fa-solid fa-download"></i>
                 </button>
-                <button onclick="document.getElementById('admin-import-file').click()" class="admin-visible ml-1 w-8 h-8 justify-center items-center rounded-full bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-sm" title="Importar copia JSON">
+                <button onclick="document.getElementById('admin-import-file').click()" class="admin-visible ml-1 h-8 px-3 justify-center items-center gap-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-500 transition-colors shadow-sm" title="Importar copia JSON o respaldo local">
                     <i class="fa-solid fa-upload"></i>
+                    <span class="hidden lg:inline text-xs font-black">Importar JSON</span>
                 </button>
-                <button onclick="restoreRecoveredLeagueToFirebase()" id="restore-recovered-btn" class="admin-visible ml-1 h-8 px-3 justify-center items-center gap-2 rounded-full bg-amber-500 text-slate-950 hover:bg-amber-400 transition-colors shadow-sm" title="Restaurar la liga recuperada y guardarla en Firebase">
+                <button onclick="restoreRecoveredLeagueToSupabase()" id="restore-recovered-btn" class="admin-visible ml-1 h-8 px-3 justify-center items-center gap-2 rounded-full bg-amber-500 text-slate-950 hover:bg-amber-400 transition-colors shadow-sm" title="Restaurar la liga recuperada y guardarla en Supabase">
                     <i class="fa-solid fa-life-ring"></i>
                     <span class="hidden lg:inline text-xs font-black">Restaurar liga</span>
+                </button>
+                <button onclick="migrateLocalDataToSupabase()" data-admin-only class="admin-visible ml-1 h-8 px-3 justify-center items-center gap-2 rounded-full bg-fuchsia-600 text-white hover:bg-fuchsia-500 transition-colors shadow-sm" title="Migrar los datos locales actuales a Supabase">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span class="hidden lg:inline text-xs font-black">Subir respaldo local a Supabase</span>
                 </button>
                 <input id="admin-import-file" type="file" accept=".json,application/json" class="hidden" onchange="importLeagueBackup(event)">
             </div>
@@ -974,7 +986,7 @@
             <div class="p-5 flex-1 overflow-y-auto">
                 <div class="club-music-editor-note mb-4">
                     <i class="fa-solid fa-circle-info mr-1"></i>
-                    Puedes usar una URL directa de audio (MP3, M4A, OGG, WAV, etc.) o subir un archivo a Firebase Storage.
+                    Puedes usar una URL directa de audio (MP3, M4A, OGG, WAV, etc.) o subir un archivo a Supabase Storage.
                     Los enlaces normales de YouTube o Spotify no son archivos de audio directos.
                 </div>
 
@@ -1225,7 +1237,7 @@
             <div class="flex items-start justify-between gap-4 mb-5">
                 <div>
                     <h2 class="text-xl font-black flex items-center gap-2"><i class="fa-solid fa-shield-halved text-emerald-600"></i> Administrador</h2>
-                    <p class="text-sm text-slate-500 mt-1">Solo la cuenta autorizada puede modificar la liga.</p>
+                    <p class="text-sm text-slate-500 mt-1">Inicia sesión con una cuenta de Supabase para modificar la liga.</p>
                 </div>
                 <button type="button" onclick="closeAdminLogin()" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600"><i class="fa-solid fa-xmark"></i></button>
             </div>
@@ -1238,7 +1250,6 @@
                 <i class="fa-solid fa-right-to-bracket mr-2"></i>Entrar como administrador
             </button>
             <p class="text-[11px] text-slate-400 mt-3 text-center">Los visitantes no necesitan iniciar sesión.</p>
-            <p class="text-[11px] text-amber-600 mt-2 text-center font-semibold">Esta versión contiene internamente la copia recuperada de la liga como protección adicional.</p>
         </div>
     </div>
 

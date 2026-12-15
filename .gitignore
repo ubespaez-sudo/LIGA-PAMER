@@ -1,1 +1,11 @@
 .idea/
+
+# Archivos sensibles o de migración local
+serviceAccountKey.json
+SubirSupabase.py
+*.local.json
+
+# Entornos y dependencias
+.env
+.env.local
+node_modules/
