@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Liga PYA FIFA</title>
+    <!-- RECOVERY_SAFE_FIREBASE_BUILD_2026-10-02 -->
+
+    <script>
+        // El modo oscuro es la preferencia predeterminada.
+        // Si el usuario eligió explícitamente el modo claro, se conserva.
+        const savedTheme = localStorage.getItem('themeFIFA26');
+        if (savedTheme === 'light') {
+            document.documentElement.classList.remove('dark');
+        } else {
+            document.documentElement.classList.add('dark');
+            if (!savedTheme) localStorage.setItem('themeFIFA26', 'dark');
+        }
+    </script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js para el Gráfico Evolutivo -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="text-slate-800 h-screen flex flex-col overflow-hidden">
+
+    <header class="bg-emerald-600 text-white shadow-md z-10 shrink-0">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-4">
+                <h1 class="text-2xl font-bold flex items-center gap-2">
+                    <span class="w-8 h-8 flex items-center justify-center shrink-0" title="Logo del torneo">
+                        <i id="tournament-logo-fallback" class="fa-solid fa-trophy text-emerald-300"></i>
+                        <img id="tournament-logo-img" class="hidden w-8 h-8 object-contain" alt="Logo del torneo">
+                    </span>
+                    <span>Liga PYA FIFA</span>
+                </h1>
+                <button onclick="changeTournamentLogo()" id="tournament-logo-btn" class="ml-1 w-8 h-8 flex justify-center items-center rounded-full bg-emerald-700 text-white hover:bg-emerald-800 transition-colors shadow-sm" title="Cambiar logo del torneo mediante URL">
+                    <i class="fa-solid fa-image"></i>
+                </button>
+                <button onclick="toggleDarkMode()" id="dark-mode-btn" class="ml-1 w-8 h-8 flex justify-center items-center rounded-full bg-emerald-700 text-white hover:bg-emerald-800 transition-colors shadow-sm" title="Alternar Modo Oscuro">
+                    <i class="fa-solid fa-moon"></i>
+                </button>
+                <button onclick="toggleAdminAuth()" id="admin-auth-btn" class="ml-1 h-8 px-3 flex justify-center items-center gap-2 rounded-full bg-slate-800 text-white hover:bg-slate-900 transition-colors shadow-sm" title="Acceso de administrador">
+                    <i class="fa-solid fa-lock"></i>
+                    <span id="admin-auth-label" class="hidden sm:inline text-xs font-bold">Administrador</span>
+                </button>
+                <button onclick="exportLeagueBackup()" class="admin-visible ml-1 w-8 h-8 justify-center items-center rounded-full bg-sky-600 text-white hover:bg-sky-700 transition-colors shadow-sm" title="Descargar copia JSON">
+                    <i class="fa-solid fa-download"></i>
+                </button>
+                <button onclick="document.getElementById('admin-import-file').click()" class="admin-visible ml-1 w-8 h-8 justify-center items-center rounded-full bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-sm" title="Importar copia JSON">
+                    <i class="fa-solid fa-upload"></i>
+                </button>
+                <button onclick="restoreRecoveredLeagueToFirebase()" id="restore-recovered-btn" class="admin-visible ml-1 h-8 px-3 justify-center items-center gap-2 rounded-full bg-amber-500 text-slate-950 hover:bg-amber-400 transition-colors shadow-sm" title="Restaurar la liga recuperada y guardarla en Firebase">
+                    <i class="fa-solid fa-life-ring"></i>
+                    <span class="hidden lg:inline text-xs font-black">Restaurar liga</span>
+                </button>
+                <input id="admin-import-file" type="file" accept=".json,application/json" class="hidden" onchange="importLeagueBackup(event)">
+            </div>
+            
+            <nav class="flex bg-emerald-700/50 rounded-lg p-1 overflow-x-auto max-w-full">
+                <button onclick="switchTab('posiciones')" id="tab-btn-posiciones" class="px-4 py-2 rounded-md font-medium text-sm transition-colors bg-white text-emerald-700 shadow whitespace-nowrap">
+                    <i class="fa-solid fa-list-ol mr-1"></i> Posiciones
+                </button>
+                <button onclick="switchTab('resultados')" id="tab-btn-resultados" class="px-4 py-2 rounded-md font-medium text-sm transition-colors text-white hover:bg-emerald-600/50 whitespace-nowrap">
+                    <i class="fa-solid fa-calendar-days mr-1"></i> Resultados
+                </button>
+                <button onclick="switchTab('eliminatoria')" id="tab-btn-eliminatoria" class="px-4 py-2 rounded-md font-medium text-sm transition-colors text-white hover:bg-emerald-600/50 whitespace-nowrap">
+                    <i class="fa-solid fa-sitemap mr-1"></i> Eliminatoria
+                </button>
+                <button onclick="switchTab('estadisticas')" id="tab-btn-estadisticas" class="px-4 py-2 rounded-md font-medium text-sm transition-colors text-white hover:bg-emerald-600/50 whitespace-nowrap">
+                    <i class="fa-solid fa-chart-bar mr-1"></i> Estadísticas
+                </button>
+                <button onclick="switchTab('premios')" id="tab-btn-premios" class="px-4 py-2 rounded-md font-medium text-sm transition-colors text-white hover:bg-emerald-600/50 whitespace-nowrap">
+                    <i class="fa-solid fa-award mr-1"></i> Jugadores
+                </button>
+                <button onclick="switchTab('face2face')" id="tab-btn-face2face" class="px-4 py-2 rounded-md font-medium text-sm transition-colors text-white hover:bg-emerald-600/50 whitespace-nowrap">
+                    <i class="fa-solid fa-people-arrows mr-1"></i> Face to Face
+                </button>
+                <button onclick="switchTab('club')" id="tab-btn-club" class="px-4 py-2 rounded-md font-medium text-sm transition-colors text-white hover:bg-emerald-600/50 whitespace-nowrap">
+                    <i class="fa-solid fa-house-flag mr-1"></i> Página Equipo
+                </button>
+                <button onclick="switchTab('equipos')" id="tab-btn-equipos" data-admin-only class="px-4 py-2 rounded-md font-medium text-sm transition-colors text-white hover:bg-emerald-600/50 whitespace-nowrap">
+                    <i class="fa-solid fa-shield-halved mr-1"></i> Equipos
+                </button>
+                <button onclick="switchTab('finanzas')" id="tab-btn-finanzas" data-admin-only class="px-4 py-2 rounded-md font-medium text-sm transition-colors text-white hover:bg-emerald-600/50 whitespace-nowrap">
+                    <i class="fa-solid fa-sack-dollar mr-1"></i> Finanzas
+                </button>
+                <button onclick="switchTab('traspasos')" id="tab-btn-traspasos" class="px-4 py-2 rounded-md font-medium text-sm transition-colors text-white hover:bg-emerald-600/50 whitespace-nowrap">
+                    <i class="fa-solid fa-right-left mr-1"></i> Traspasos
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="flex-1 overflow-y-auto p-4 md:p-6 pb-20">
+        <div class="max-w-6xl mx-auto">
+            <!-- LIGA PYA / Cabecera editorial visual (sin controles ni lógica) -->
+            <section class="match-centre-hero" aria-label="Presentación de Liga PYA">
+                <div class="hero-content">
+                    <div class="hero-eyebrow">Liga PYA FIFA · Football Hub</div>
+                    <h2>El fútbol <span>se vive aquí.</span></h2>
+                    <p>Resultados, clasificación, jugadores y toda la emoción de la temporada.</p>
+                </div>
+                <div class="hero-tag" aria-hidden="true"><i class="fa-solid fa-futbol"></i> PASIÓN POR LA COMPETICIÓN</div>
+            </section>
+
+            <!-- TAB: POSICIONES -->
+            <div id="tab-posiciones" class="tab-content active">
+                <div class="glass-panel overflow-hidden">
+                    <div class="p-5 bg-slate-50 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-700">Tabla de Posiciones <span id="standings-domestic-label" class="domestic-active-badge">Liga 1</span></h2>
+                            <p class="text-xs text-slate-500 mt-1">Cada temporada conserva sus equipos, resultados, estadísticas y eliminatorias.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="flex items-stretch gap-1.5">
+                                <div class="competition-switcher rounded-lg px-3 py-2 shadow-sm min-w-[170px]">
+                                    <label for="league-season-select" class="competition-switcher-label block text-[10px] uppercase tracking-wider font-semibold">Temporada</label>
+                                    <select id="league-season-select" onchange="switchLeagueSeason(this.value)" class="competition-switcher-select w-full border-0 p-0 mt-0.5 text-sm font-bold outline-none focus:ring-0"></select>
+                                </div>
+                                <button data-admin-only onclick="renameCurrentLeague()" class="competition-rename-btn w-10 rounded-lg shadow-sm flex items-center justify-center transition-colors" title="Editar nombre de la temporada">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                            </div>
+                            <div class="domestic-league-switcher flex items-stretch rounded-lg overflow-hidden shadow-sm" aria-label="Cambiar liga">
+                                <button id="domestic-switch-liga1" onclick="switchDomesticLeague('liga1')" class="domestic-league-switch-btn px-3 py-2 text-xs font-black transition-colors">
+                                    Liga 1
+                                </button>
+                                <button id="domestic-switch-liga2" onclick="switchDomesticLeague('liga2')" class="domestic-league-switch-btn px-3 py-2 text-xs font-black transition-colors">
+                                    Liga 2
+                                </button>
+                                <button data-admin-only onclick="openDomesticLeagueManager()" class="domestic-league-config-btn px-3 py-2 transition-colors" title="Configurar equipos de Liga 1 y Liga 2">
+                                    <i class="fa-solid fa-sliders"></i>
+                                </button>
+                            </div>
+                            <button onclick="openBackgroundManager('posiciones')" class="background-btn font-semibold py-2.5 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm" title="Cambiar fondo de Posiciones">
+                                <i class="fa-solid fa-image"></i> Fondo
+                            </button>
+                            <button onclick="openHistory('league')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2.5 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm">
+                                <i class="fa-solid fa-clock-rotate-left"></i> Historial
+                            </button>
+                            <button onclick="createNewLeague()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-3 rounded-lg shadow transition-colors flex items-center gap-2 text-sm">
+                                <i class="fa-solid fa-plus"></i> Nueva Liga
+                            </button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-600 text-sm uppercase tracking-wider">
+                                    <th class="p-3 md:p-4 font-semibold text-center w-12">#</th>
+                                    <th class="p-3 md:p-4 font-semibold">Equipo</th>
+                                    <th class="p-3 md:p-4 font-semibold text-center" title="Partidos Jugados">PJ</th>
+                                    <th class="p-3 md:p-4 font-semibold text-center hidden md:table-cell" title="Partidos Ganados">G</th>
+                                    <th class="p-3 md:p-4 font-semibold text-center hidden md:table-cell" title="Partidos Empatados">E</th>
+                                    <th class="p-3 md:p-4 font-semibold text-center hidden md:table-cell" title="Partidos Perdidos">P</th>
+                                    <th class="p-3 md:p-4 font-semibold text-center hidden sm:table-cell" title="Goles a Favor">GF</th>
+                                    <th class="p-3 md:p-4 font-semibold text-center hidden sm:table-cell" title="Goles en Contra">GC</th>
+                                    <th class="p-3 md:p-4 font-semibold text-center" title="Diferencia de Goles">DG</th>
+                                    <th class="p-3 md:p-4 font-bold text-center text-emerald-600">Pts</th>
+                                </tr>
+                            </thead>
+                            <tbody id="standings-body" class="divide-y divide-slate-200">
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="qualification-footer" class="bg-slate-50 p-4 border-t border-slate-200 text-sm flex flex-wrap gap-4 items-center text-slate-600">
+                        <span class="font-semibold mr-2">Clasificación:</span>
+
+                        <div id="european-qualification-legend" class="flex flex-wrap items-center gap-4">
+                            <div class="flex items-center gap-1.5">
+                                <div class="w-3 h-3 bg-blue-500 rounded-sm"></div>
+                                <span>Champions League</span>
+                                <span id="champions-slot-display" class="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-2 py-0.5">4 equipos</span>
+                            </div>
+                            <div class="flex items-center gap-1.5">
+                                <div class="w-3 h-3 bg-orange-500 rounded-sm"></div>
+                                <span>Europa League</span>
+                                <span id="europa-slot-display" class="text-[11px] font-bold text-orange-700 bg-orange-50 border border-orange-200 rounded-full px-2 py-0.5">2 equipos</span>
+                            </div>
+                        </div>
+
+                        <div id="relegation-legend" class="flex items-center gap-1.5">
+                            <div class="w-3 h-3 bg-red-500 rounded-sm"></div>
+                            <span class="font-semibold">Descenso</span>
+                            <span id="relegation-slot-display" class="text-[11px] font-bold text-red-700 bg-red-50 border border-red-200 rounded-full px-2 py-0.5">1 equipo</span>
+                        </div>
+
+                        <div id="promotion-legend" class="hidden flex items-center gap-1.5">
+                            <div class="w-3 h-3 bg-green-500 rounded-sm"></div>
+                            <span class="font-semibold">Ascenso</span>
+                            <span id="promotion-slot-display" class="text-[11px] font-bold text-green-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5">1 equipo</span>
+                        </div>
+
+                        <div id="qualification-admin-controls" data-admin-only class="ml-auto flex flex-wrap items-center gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 shadow-sm">
+                            <span class="text-[10px] uppercase tracking-wider font-black text-slate-400 mr-1">
+                                <i class="fa-solid fa-pen-to-square mr-1"></i> Editar cupos
+                            </span>
+                            <label class="flex items-center gap-1.5 text-xs font-bold text-blue-700">
+                                Champions
+                                <input id="qualification-champions-input" type="number" min="0" step="1"
+                                    class="w-16 border border-blue-200 rounded-md px-2 py-1 text-center text-slate-800 bg-white outline-none focus:ring-2 focus:ring-blue-200"
+                                    onchange="updateQualificationSlots()">
+                            </label>
+                            <label class="flex items-center gap-1.5 text-xs font-bold text-orange-700">
+                                Europa
+                                <input id="qualification-europa-input" type="number" min="0" step="1"
+                                    class="w-16 border border-orange-200 rounded-md px-2 py-1 text-center text-slate-800 bg-white outline-none focus:ring-2 focus:ring-orange-200"
+                                    onchange="updateQualificationSlots()">
+                            </label>
+                            <label class="flex items-center gap-1.5 text-xs font-bold text-red-700">
+                                Descenso
+                                <input id="qualification-relegation-input" type="number" min="0" step="1"
+                                    class="w-16 border border-red-200 rounded-md px-2 py-1 text-center text-slate-800 bg-white outline-none focus:ring-2 focus:ring-red-200"
+                                    onchange="updateQualificationSlots()">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: RESULTADOS -->
+            <div id="tab-resultados" class="tab-content">
+                <div class="glass-panel p-5 md:p-6">
+                    <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6">
+                        <div class="flex items-center flex-wrap justify-center sm:justify-start gap-2">
+                            <h2 class="text-xl font-bold text-slate-700">Resultados por Fecha <span id="results-domestic-label" class="domestic-active-badge">Liga 1</span></h2>
+                            <div class="domestic-results-switcher flex items-center rounded-md overflow-hidden border border-slate-200 shadow-sm">
+                                <button id="results-switch-liga1" onclick="switchDomesticLeague('liga1')" class="domestic-result-switch-btn px-2.5 py-1.5 text-[11px] font-black transition-colors">Liga 1</button>
+                                <button id="results-switch-liga2" onclick="switchDomesticLeague('liga2')" class="domestic-result-switch-btn px-2.5 py-1.5 text-[11px] font-black transition-colors">Liga 2</button>
+                            </div>
+                            <button id="btn-edit-fixture" onclick="toggleEditFixture()" class="px-3 py-1.5 text-xs font-semibold bg-indigo-100 hover:bg-indigo-200 text-indigo-700 rounded-md transition-colors flex items-center gap-1">
+                                <i class="fa-solid fa-pen"></i> Editar Cruces
+                            </button>
+                            <button onclick="generateRandomFixtures()" class="px-3 py-1.5 text-xs font-semibold bg-violet-100 hover:bg-violet-200 text-violet-700 rounded-md transition-colors flex items-center gap-1" title="Generar un calendario aleatorio de ida y vuelta">
+                                <i class="fa-solid fa-shuffle"></i> Generar Aleatorio
+                            </button>
+                            <button onclick="openHistory('results')" class="px-3 py-1.5 text-xs font-semibold bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-md transition-colors flex items-center gap-1">
+                                <i class="fa-solid fa-clock-rotate-left"></i> Historial
+                            </button>
+                            <button onclick="openBackgroundManager('resultados')" class="background-btn px-3 py-1.5 text-xs font-semibold rounded-md transition-colors flex items-center gap-1" title="Cambiar fondo de Resultados">
+                                <i class="fa-solid fa-image"></i> Fondo
+                            </button>
+                        </div>
+                        
+                        <div class="flex items-center gap-3">
+                            <button onclick="changeMatchday(-1)" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition-colors">
+                                <i class="fa-solid fa-chevron-left"></i>
+                            </button>
+                            
+                            <select id="matchday-select" onchange="handleMatchdayChange()" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-emerald-500 focus:border-emerald-500 block p-2.5 font-semibold min-w-[118px]">
+                            </select>
+                            
+                            <button onclick="changeMatchday(1)" class="w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition-colors">
+                                <i class="fa-solid fa-chevron-right"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mb-4 p-4 bg-emerald-50 rounded-lg text-emerald-800 text-center font-medium border border-emerald-100" id="resting-team-container">
+                    </div>
+                    <!-- CONTENEDOR MVP DE LA FECHA -->
+                    <div id="matchday-mvp-container" class="mb-4 empty:hidden"></div>
+
+                    <div id="matches-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    </div>
+
+                    <div class="mt-8 flex justify-end" id="results-action-container">
+                        <button onclick="saveResults()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-colors flex items-center gap-2">
+                            <i class="fa-solid fa-floppy-disk"></i> Guardar Resultados de la Fecha
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: ELIMINATORIA -->
+            <div id="tab-eliminatoria" class="tab-content">
+                <div class="glass-panel p-5 md:p-6 overflow-hidden flex flex-col h-auto min-h-fit mb-10">
+                    <div class="flex flex-col xl:flex-row justify-between xl:items-center gap-4 mb-4 shrink-0">
+                        <div>
+                            <h2 id="elimination-title" class="text-xl font-bold text-slate-700">Champions League</h2>
+                            <p class="text-xs text-slate-500 mt-1">Puedes guardar varias ediciones de eliminatorias dentro de la misma temporada.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="flex items-stretch gap-1.5">
+                                <div class="competition-switcher rounded-lg px-3 py-2 shadow-sm min-w-[180px]">
+                                    <label for="elimination-edition-select" class="competition-switcher-label block text-[10px] uppercase tracking-wider font-semibold">Eliminatoria</label>
+                                    <select id="elimination-edition-select" onchange="switchEliminationEdition(this.value)" class="competition-switcher-select w-full border-0 p-0 mt-0.5 text-sm font-bold outline-none focus:ring-0"></select>
+                                </div>
+                                <button data-admin-only onclick="renameCurrentElimination()" class="competition-rename-btn w-10 rounded-lg shadow-sm flex items-center justify-center transition-colors" title="Editar nombre de la eliminatoria">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                            </div>
+
+                            <div data-admin-only class="competition-switcher rounded-lg px-3 py-2 shadow-sm min-w-[150px]">
+                                <label for="bracket-size-select" class="competition-switcher-label block text-[10px] uppercase tracking-wider font-semibold">Llaves de esta eliminatoria</label>
+                                <select id="bracket-size-select" onchange="changeBracketSize(this.value)" class="competition-switcher-select w-full border-0 p-0 mt-0.5 text-sm font-bold outline-none focus:ring-0">
+                                    <option value="1">1 llave · 2 equipos</option>
+                                    <option value="2">2 llaves · 4 equipos</option>
+                                    <option value="4">4 llaves · 8 equipos</option>
+                                    <option value="prelim12">Preliminar · 4 llaves · 12 equipos</option>
+                                    <option value="8">8 llaves · 16 equipos</option>
+                                </select>
+                            </div>
+                            <button data-admin-only onclick="openBackgroundManager('eliminatoria')" class="background-btn font-semibold py-2 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm" title="Cambiar fondo de Eliminatoria">
+                                <i class="fa-solid fa-image"></i> Fondo
+                            </button>
+                            <button onclick="openHistory('elimination')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm">
+                                <i class="fa-solid fa-clock-rotate-left"></i> Historial
+                            </button>
+                            <button data-admin-only onclick="createNewElimination()" class="bg-violet-600 hover:bg-violet-700 text-white font-semibold py-2 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm">
+                                <i class="fa-solid fa-plus"></i> Nueva Eliminatoria
+                            </button>
+                            <button id="btn-generate-bracket" data-admin-only onclick="generateBracketFromStandings()" class="px-3 py-2 bg-indigo-100 text-indigo-700 hover:bg-indigo-200 font-semibold rounded-lg transition-colors flex items-center gap-2 text-sm">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> Armar Top 8
+                            </button>
+                            <button id="btn-save-bracket" data-admin-only onclick="saveBracket()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-lg shadow transition-colors flex items-center gap-2 text-sm">
+                                <i class="fa-solid fa-floppy-disk"></i> <span data-bracket-save-label>Guardar</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <p id="elimination-format-help" class="text-slate-500 text-sm mb-4 shrink-0">Las rondas previas se juegan a ida y vuelta y la final a partido único. El global se calcula automáticamente.</p>
+
+                    <div class="bracket-surface overflow-x-auto rounded-xl border p-4">
+                        <div class="bracket min-w-[950px] pb-4" id="bracket-container">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: ESTADISTICAS -->
+            <div id="tab-estadisticas" class="tab-content">
+                <div class="glass-panel p-5 md:p-6">
+                    <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-3 mb-6">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-700">Estadísticas de Jugadores</h2>
+                            <p id="stats-competition-label" class="text-xs text-slate-500 mt-1">Fase Regular (Liga)</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="openBackgroundManager('estadisticas')" class="background-btn font-semibold py-2.5 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm" title="Cambiar fondo de Estadísticas">
+                                <i class="fa-solid fa-image"></i> Fondo
+                            </button>
+                            <button onclick="openHistory('stats')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2.5 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm">
+                                <i class="fa-solid fa-clock-rotate-left"></i> Historial
+                            </button>
+
+                            <div id="stats-domestic-league-toggle" class="hidden items-center rounded-lg border border-slate-300 bg-slate-100 p-1 gap-1">
+                                <button id="stats-liga1-btn" type="button" onclick="switchStatsDomesticLeague('liga1')" class="px-3 py-1.5 rounded-md text-xs font-black transition-colors">
+                                    Liga 1
+                                </button>
+                                <button id="stats-liga2-btn" type="button" onclick="switchStatsDomesticLeague('liga2')" class="px-3 py-1.5 rounded-md text-xs font-black transition-colors">
+                                    Liga 2
+                                </button>
+                            </div>
+
+                            <select id="stats-phase-select" onchange="renderStats()" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-emerald-500 focus:border-emerald-500 p-2.5 font-semibold">
+                                <option value="liga">Fase Regular (Liga)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- GRÁFICO DE EVOLUCIÓN -->
+                    <div id="evolution-chart-container" class="evolution-chart-panel rounded-xl overflow-hidden shadow-sm mb-6">
+                        <div class="evolution-chart-header p-4 border-b flex justify-between items-center">
+                            <h3 class="evolution-chart-title font-bold flex items-center gap-2">
+                                <i class="fa-solid fa-chart-line text-emerald-400"></i> Evolución del Torneo
+                            </h3>
+                            <select id="chart-type-select" onchange="renderChart()" class="evolution-chart-select text-xs rounded p-1.5 font-bold shadow-sm outline-none">
+                                <option value="posiciones">🏆 Posiciones por Fecha</option>
+                                <option value="goleadores">⚽ Goles por Fecha (Top 10)</option>
+                            </select>
+                        </div>
+                        <div class="evolution-chart-canvas-wrap w-full h-[450px] p-4 relative">
+                            <canvas id="evolutionChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- Goleadores -->
+                        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                            <div class="bg-emerald-600 text-white p-3 font-bold flex items-center gap-2">
+                                <i class="fa-solid fa-futbol"></i> Goleadores
+                            </div>
+                            <ul id="top-scorers-list" class="divide-y divide-slate-100 max-h-[500px] overflow-y-auto"></ul>
+                        </div>
+                        <!-- Asistidores -->
+                        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                            <div class="bg-blue-600 text-white p-3 font-bold flex items-center gap-2">
+                                <i class="fa-solid fa-handshake-angle"></i> Asistidores
+                            </div>
+                            <ul id="top-assists-list" class="divide-y divide-slate-100 max-h-[500px] overflow-y-auto"></ul>
+                        </div>
+                        <!-- Tarjetas Amarillas -->
+                        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                            <div class="bg-yellow-500 text-white p-3 font-bold flex items-center gap-2">
+                                <i class="fa-solid fa-note-sticky text-yellow-200"></i> Tarjetas Amarillas
+                            </div>
+                            <ul id="top-yellows-list" class="divide-y divide-slate-100 max-h-[500px] overflow-y-auto"></ul>
+                        </div>
+                        <!-- Tarjetas Rojas -->
+                        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                            <div class="bg-red-600 text-white p-3 font-bold flex items-center gap-2">
+                                <i class="fa-solid fa-note-sticky text-red-200"></i> Tarjetas Rojas
+                            </div>
+                            <ul id="top-reds-list" class="divide-y divide-slate-100 max-h-[500px] overflow-y-auto"></ul>
+                        </div>
+                        <!-- MVP del Partido -->
+                        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                            <div class="bg-amber-500 text-white p-3 font-bold flex items-center gap-2">
+                                <i class="fa-solid fa-star"></i> MVP de Partido
+                            </div>
+                            <ul id="top-mvp-match-list" class="divide-y divide-slate-100 max-h-[500px] overflow-y-auto"></ul>
+                        </div>
+                        <!-- MVP de la Fecha / MVP del Torneo -->
+                        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+                            <div id="mvp-matchday-title" class="bg-amber-600 text-white p-3 font-bold flex items-center gap-2">
+                                <i class="fa-solid fa-trophy"></i> MVP de la Fecha
+                            </div>
+                            <ul id="top-mvp-matchday-list" class="divide-y divide-slate-100 max-h-[500px] overflow-y-auto"></ul>
+                        </div>
+                        <!-- Mejor Valoración -->
+                        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm lg:col-span-3">
+                            <div class="bg-indigo-600 text-white p-3 font-bold flex items-center gap-2">
+                                <i class="fa-solid fa-star text-indigo-200"></i> Mejor Valoración Promedio
+                            </div>
+                            <ul id="top-rated-list" class="divide-y divide-slate-100 max-h-[500px] overflow-y-auto grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3"></ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: PREMIOS -->
+            <div id="tab-premios" class="tab-content">
+                <div class="glass-panel p-5 md:p-6">
+                    <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-5">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-700 flex items-center gap-2">
+                                <i class="fa-solid fa-award text-amber-500"></i> Estadísticas e Historial de Jugadores
+                            </h2>
+                            <p class="text-sm text-slate-500 mt-1">Consulta la ficha completa de cada jugador: valor de mercado, estadísticas por temporada, historial de clubes y todos sus trofeos.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="openBackgroundManager('premios')" class="background-btn font-semibold py-2.5 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm" title="Cambiar fondo de Jugadores">
+                                <i class="fa-solid fa-image"></i> Fondo
+                            </button>
+                            <button id="add-award-btn" onclick="openAwardEditor()" class="bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 px-4 rounded-lg shadow transition-colors flex items-center gap-2 text-sm">
+                                <i class="fa-solid fa-plus"></i> Nuevo premio
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="awards-toolbar p-4 mb-5">
+                        <div class="grid grid-cols-1 lg:grid-cols-[minmax(240px,360px)_1fr] gap-4 items-center">
+                            <div>
+                                <label for="awards-player-search" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Buscar jugador</label>
+                                <div class="awards-player-search">
+                                    <div class="relative">
+                                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm pointer-events-none"></i>
+                                        <input id="awards-player-search" type="text" autocomplete="off" placeholder="Escribe el nombre del jugador..." onfocus="openAwardsPlayerSearch()" oninput="filterAwardsPlayers(this.value)" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg py-2.5 pl-9 pr-9 font-semibold focus:ring-amber-500 focus:border-amber-500">
+                                        <button type="button" onclick="clearAwardsPlayerSearch()" class="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center" title="Limpiar búsqueda"><i class="fa-solid fa-xmark text-xs"></i></button>
+                                    </div>
+                                    <div id="awards-player-results" class="awards-player-search-results hidden"></div>
+                                </div>
+                                <p class="text-[11px] text-slate-400 mt-1">Busca por nombre o por equipo y selecciona el jugador.</p>
+                            </div>
+                            <div id="awards-player-summary" class="min-h-[72px]"></div>
+                        </div>
+                    </div>
+
+                    <div id="awards-player-stats" class="awards-profile-section"></div>
+                    <div id="awards-player-history" class="awards-profile-section"></div>
+
+                    <div class="awards-trophies-heading">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-trophy text-amber-500"></i>
+                            <span>Trofeos y premios</span>
+                        </div>
+                        <span id="awards-trophy-count" class="text-[10px] uppercase tracking-wider text-slate-400"></span>
+                    </div>
+
+                    <div id="awards-empty" class="hidden text-center py-12 text-slate-400 border border-dashed border-slate-300 rounded-xl bg-slate-50/70">
+                        <i class="fa-solid fa-trophy text-4xl mb-3 opacity-40"></i>
+                        <p class="font-semibold">Este jugador todavía no tiene premios.</p>
+                        <p class="text-xs mt-1">Pulsa “Nuevo premio” para crear el primero.</p>
+                    </div>
+                    <div id="awards-grid" class="grid grid-cols-1 xl:grid-cols-2 gap-3"></div>
+                </div>
+            </div>
+
+            <!-- TAB: FACE TO FACE -->
+            <div id="tab-face2face" class="tab-content">
+                <div class="glass-panel p-5 md:p-6">
+                    <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-6">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-700 flex items-center gap-2">
+                                <i class="fa-solid fa-people-arrows text-emerald-600"></i> Historial Face to Face
+                            </h2>
+                            <p class="text-sm text-slate-500 mt-1">Compara dos equipos según los partidos registrados en los que se enfrentaron.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="openBackgroundManager('face2face')" class="background-btn font-semibold py-2.5 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm" title="Cambiar fondo de Face to Face">
+                                <i class="fa-solid fa-image"></i> Fondo
+                            </button>
+                            <button onclick="openHistory('face2face')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2.5 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm">
+                                <i class="fa-solid fa-clock-rotate-left"></i> Historial
+                            </button>
+                            <select id="face2face-season-select" onchange="changeFace2FaceSeason()" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-emerald-500 focus:border-emerald-500 p-2.5 font-semibold min-w-[170px]" title="Filtrar historial por temporada">
+                                <option value="">Temporada actual</option>
+                            </select>
+                            <select id="face2face-phase-select" onchange="renderFace2Face()" class="bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg focus:ring-emerald-500 focus:border-emerald-500 p-2.5 font-semibold">
+                                <option value="todos">Todas las fases</option>
+                                <option value="liga">Fase Regular (Liga)</option>
+                                <option value="eliminatoria">Eliminatorias</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Equipo 1</label>
+                            <select id="face2face-team1" onchange="renderFace2Face()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-3 font-semibold focus:ring-emerald-500 focus:border-emerald-500"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Equipo 2</label>
+                            <select id="face2face-team2" onchange="renderFace2Face()" class="w-full bg-slate-50 border border-slate-300 text-slate-900 text-sm rounded-lg p-3 font-semibold focus:ring-emerald-500 focus:border-emerald-500"></select>
+                        </div>
+                    </div>
+
+                    <div id="face2face-content"></div>
+                </div>
+            </div>
+
+            <!-- TAB: PÁGINA DE EQUIPO -->
+            <div id="tab-club" class="tab-content">
+                <div class="glass-panel overflow-hidden">
+                    <div class="p-4 md:p-5 bg-slate-50 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-700 flex items-center gap-2">
+                                <i class="fa-solid fa-house-flag text-indigo-600"></i> Página de Equipo
+                            </h2>
+                            <p class="text-xs text-slate-500 mt-1">Selecciona un club y consulta su ficha, partidos, plantilla y estadísticas de la temporada.</p>
+                        </div>
+                        <div class="flex flex-wrap items-end gap-2">
+                            <div class="min-w-[150px]">
+                                <label for="club-season-select" class="block text-[10px] uppercase tracking-wider text-slate-500 font-bold mb-1">Temporada</label>
+                                <select id="club-season-select" onchange="switchLeagueSeason(this.value)" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-semibold focus:ring-indigo-500 focus:border-indigo-500"></select>
+                            </div>
+                            <div class="min-w-[210px] flex-1">
+                                <label for="club-team-select" class="block text-[10px] uppercase tracking-wider text-slate-500 font-bold mb-1">Equipo</label>
+                                <select id="club-team-select" onchange="changeClubTeam(this.value)" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-semibold focus:ring-indigo-500 focus:border-indigo-500"></select>
+                            </div>
+
+                            <button id="refresh-rosters-previous-btn" data-admin-only type="button"
+                                onclick="refreshRostersFromPreviousSeason()"
+                                class="bg-cyan-600 hover:bg-cyan-700 text-white font-semibold py-2.5 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm"
+                                title="Actualizar únicamente las plantillas desde la temporada anterior sin tocar Liga, resultados ni eliminatorias">
+                                <i class="fa-solid fa-arrows-rotate"></i>
+                                <span data-refresh-rosters-label>Actualizar plantillas</span>
+                            </button>
+
+                            <div id="club-music-public-controls" class="club-music-controls hidden" title="Controles de música de este equipo">
+                                <button id="club-music-play-btn" type="button" onclick="toggleClubMusicPlayback()" class="club-music-control-btn" aria-label="Reproducir o pausar música">
+                                    <i class="fa-solid fa-play"></i>
+                                </button>
+                                <button id="club-music-mute-btn" type="button" onclick="toggleClubMusicMute()" class="club-music-control-btn" aria-label="Silenciar música">
+                                    <i class="fa-solid fa-volume-high"></i>
+                                </button>
+                                <div class="min-w-0">
+                                    <div id="club-music-track-label" class="club-music-track">Música del equipo</div>
+                                    <input id="club-music-volume" type="range" min="0" max="100" step="1" value="18"
+                                        oninput="setClubMusicVolume(this.value)" class="club-music-volume" aria-label="Volumen de la música">
+                                </div>
+                            </div>
+
+                            <button data-admin-only onclick="openClubMusicManager()" class="club-music-admin-btn font-semibold py-2.5 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm" title="Configurar música de este equipo">
+                                <i class="fa-solid fa-music"></i> Música
+                            </button>
+
+                            <button onclick="openBackgroundManager('club')" class="background-btn font-semibold py-2.5 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm" title="Cambiar fondo de Página de Equipo">
+                                <i class="fa-solid fa-image"></i> Fondo
+                            </button>
+                        </div>
+                    </div>
+                    <div id="club-page-root" class="p-3 md:p-5"></div>
+                </div>
+            </div>
+
+            <!-- TAB: EQUIPOS -->
+            <div id="tab-equipos" data-admin-only class="tab-content">
+                <div class="glass-panel p-5 md:p-6">
+                    <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-3 mb-6">
+                        <h2 class="text-xl font-bold text-slate-700">Configuración de Equipos</h2>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="openBackgroundManager('equipos')" class="background-btn font-bold py-2 px-4 rounded-lg shadow transition-colors flex items-center gap-2" title="Cambiar fondo de Equipos">
+                                <i class="fa-solid fa-image"></i> Fondo
+                            </button>
+                            <button onclick="addTeam()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg shadow transition-colors flex items-center gap-2">
+                                <i class="fa-solid fa-plus"></i> Agregar Equipo
+                            </button>
+                            <button onclick="saveTeams()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-4 rounded-lg shadow transition-colors flex items-center gap-2">
+                                <i class="fa-solid fa-floppy-disk"></i> Guardar Todo
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <p class="text-slate-500 text-sm mb-6">Modifica los nombres y los enlaces de las imágenes de los escudos (URL). También puedes agregar o eliminar equipos. Los cambios se guardan automáticamente.</p>
+
+                    <div id="teams-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    </div>
+                </div>
+            </div>
+
+
+
+            <!-- TAB: FINANZAS (SOLO ADMIN) -->
+            <div id="tab-finanzas" class="tab-content" data-admin-only>
+                <div class="glass-panel p-5 md:p-6">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-700 flex items-center gap-2">
+                                <i class="fa-solid fa-sack-dollar text-emerald-600"></i> Finanzas de Clubes
+                            </h2>
+                            <p class="text-sm text-slate-500 mt-1">Presupuestos, fichajes y premios de competiciones. Solo visible para administradores.</p>
+                        </div>
+                        <div class="min-w-[210px]">
+                            <label for="finance-season-select" class="block text-[10px] uppercase tracking-wider text-slate-500 font-black mb-1">Temporada</label>
+                            <select id="finance-season-select" onchange="switchFinanceSeason(this.value)" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-bold"></select>
+                        </div>
+                    </div>
+
+                    <div id="finance-summary" class="finance-summary-grid mb-6"></div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-[1.35fr_.85fr] gap-5">
+                        <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 md:p-5">
+                            <div class="flex items-center justify-between gap-3 mb-4">
+                                <div>
+                                    <h3 class="font-black text-slate-800">Presupuesto por equipo</h3>
+                                    <p class="text-xs text-slate-500 mt-1">Los importes de este panel se expresan en millones (M€).</p>
+                                </div>
+                            </div>
+                            <div id="finance-teams-grid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+                        </section>
+
+                        <section class="bg-slate-50 border border-slate-200 rounded-2xl p-4 md:p-5">
+                            <h3 class="font-black text-slate-800">Premios automáticos</h3>
+                            <p class="text-xs text-slate-500 mt-1 mb-3">Configura cuánto recibe el campeón. El sistema evita pagos duplicados.</p>
+                            <div id="finance-prizes"></div>
+                            <button onclick="saveFinancePrizeSettings()" class="mt-4 w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-lg transition-colors">
+                                <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar premios y comprobar campeones
+                            </button>
+                        </section>
+                    </div>
+
+                    <section class="mt-6 bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                        <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <h3 class="font-black text-slate-800">Últimos movimientos</h3>
+                                <p class="text-xs text-slate-500 mt-1">Ajustes manuales, costes de fichajes y premios cobrados.</p>
+                            </div>
+                            <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">M€</span>
+                        </div>
+                        <div id="finance-transactions"></div>
+                    </section>
+                </div>
+            </div>
+
+            <!-- TAB: TRASPASOS -->
+            <div id="tab-traspasos" class="tab-content">
+                <div class="glass-panel p-5 md:p-6">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
+                        <div>
+                            <h2 class="text-xl font-bold text-slate-700 flex items-center gap-2">
+                                <i class="fa-solid fa-right-left text-emerald-600"></i> Mercado de Traspasos
+                            </h2>
+                            <p class="text-sm text-slate-500 mt-1">Consulta los últimos movimientos del mercado: jugador, club de origen, club de destino y hora del anuncio.</p>
+                        </div>
+                        <button onclick="openBackgroundManager('traspasos')" class="background-btn font-semibold py-2.5 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm" title="Cambiar fondo de Traspasos">
+                            <i class="fa-solid fa-image"></i> Fondo
+                        </button>
+                    </div>
+
+                    <div id="transfer-editor" data-admin-only class="bg-slate-50 border border-slate-200 rounded-2xl p-4 md:p-5 mb-6">
+                        <div class="flex flex-col md:flex-row gap-5">
+                            <div class="flex flex-col items-center justify-start gap-3 md:w-32 shrink-0">
+                                <img id="transfer-photo-preview" src="https://placehold.co/160x160/e2e8f0/64748b?text=Jugador" referrerpolicy="no-referrer" class="transfer-editor-preview" alt="Vista previa del jugador">
+                                <label class="cursor-pointer bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-2 rounded-lg text-xs font-semibold transition-colors text-center w-full">
+                                    <i class="fa-solid fa-upload mr-1"></i> Subir foto
+                                    <input id="transfer-photo-file" type="file" accept="image/*" class="hidden" onchange="handleTransferPhotoFile(event)">
+                                </label>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
+                                <div class="md:col-span-2 bg-white border border-slate-200 rounded-xl p-3">
+                                    <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+                                        <div class="flex-1">
+                                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Filtrar jugadores por equipo actual</label>
+                                            <select id="transfer-player-team-filter" onchange="filterTransferPlayers()" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 focus:ring-emerald-500 focus:border-emerald-500">
+                                                <option value="all">Todos los equipos</option>
+                                            </select>
+                                        </div>
+                                        <div class="flex-1">
+                                            <label class="block text-[10px] font-black uppercase tracking-wider text-slate-500 mb-1">Buscar jugador</label>
+                                            <div class="relative">
+                                                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                                                <input id="transfer-player-search" type="search" placeholder="Ej. Ronaldo, Haaland..." oninput="filterTransferPlayers()" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg py-2.5 pl-9 pr-3 focus:ring-emerald-500 focus:border-emerald-500">
+                                            </div>
+                                        </div>
+                                        <button type="button" onclick="clearTransferPlayerFilters()" class="sm:mb-[1px] bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-300 px-3 py-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors">
+                                            <i class="fa-solid fa-filter-circle-xmark mr-1"></i> Limpiar
+                                        </button>
+                                    </div>
+                                    <div class="mt-2 flex items-center justify-between gap-2">
+                                        <span class="text-[10px] text-slate-400">El filtro solo organiza la selección; no modifica las plantillas.</span>
+                                        <span id="transfer-player-filter-count" class="text-[10px] font-black text-emerald-600 whitespace-nowrap">0 jugadores</span>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Jugador de la plantilla</label>
+                                    <select id="transfer-player-select" onchange="onTransferPlayerChange(this.value)" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 focus:ring-emerald-500 focus:border-emerald-500"></select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Nombre mostrado</label>
+                                    <input id="transfer-player-name" type="text" placeholder="Ej. João Félix" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 focus:ring-emerald-500 focus:border-emerald-500">
+                                </div>
+                                <div class="md:col-span-2">
+                                    <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Foto del jugador (URL)</label>
+                                    <input id="transfer-player-img" type="text" placeholder="https://... o usa Subir foto" oninput="onTransferImageUrlInput(this.value)" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 focus:ring-emerald-500 focus:border-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Equipo de origen</label>
+                                    <select id="transfer-from-team" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 focus:ring-emerald-500 focus:border-emerald-500"></select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Equipo de destino</label>
+                                    <select id="transfer-to-team" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 focus:ring-emerald-500 focus:border-emerald-500"></select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Cantidad del traspaso</label>
+                                    <input id="transfer-fee" type="text" inputmode="decimal" placeholder="Ej. 25 M€, 10.000.000 € o $15M" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 focus:ring-emerald-500 focus:border-emerald-500">
+                                    <p class="text-[10px] text-slate-400 mt-1">Opcional. Puedes escribir la moneda y el formato que prefieras.</p>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Fecha y hora del anuncio</label>
+                                    <input id="transfer-announced-at" type="datetime-local" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 focus:ring-emerald-500 focus:border-emerald-500">
+                                </div>
+                                <div class="flex items-end gap-2">
+                                    <button id="transfer-save-btn" onclick="saveTransfer()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-lg shadow transition-colors">
+                                        <i class="fa-solid fa-plus mr-1"></i> Añadir traspaso
+                                    </button>
+                                    <button id="transfer-cancel-btn" onclick="clearTransferForm()" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2.5 px-4 rounded-lg transition-colors" title="Cancelar edición">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="transfers-empty" class="hidden text-center py-12 text-slate-400">
+                        <i class="fa-solid fa-right-left text-4xl mb-3 opacity-40"></i>
+                        <p class="font-semibold">Todavía no hay traspasos publicados.</p>
+                        <p class="text-xs mt-1">Los nuevos movimientos aparecerán aquí cuando sean publicados.</p>
+                    </div>
+                    <div id="transfers-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Modal: Configurar Liga 1 / Liga 2 -->
+    <div id="domestic-league-modal" class="modal-overlay">
+        <div class="bg-white rounded-2xl shadow-2xl w-[94%] max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="bg-slate-900 p-4 flex justify-between items-center text-white shrink-0">
+                <div>
+                    <h3 class="font-black text-lg">Configurar Liga 1 y Liga 2</h3>
+                    <p class="text-xs text-slate-300 mt-0.5">
+                        La configuración se guarda de forma independiente en cada temporada. La Copa/Eliminatoria sigue usando todos los equipos.
+                    </p>
+                </div>
+                <button onclick="closeModal('domestic-league-modal')" class="hover:text-slate-300"><i class="fa-solid fa-xmark fa-lg"></i></button>
+            </div>
+
+            <div class="p-5 flex-1 overflow-y-auto">
+                <div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                    <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+                    Si cambias los equipos de una liga, se regenerará únicamente el calendario de esa liga.
+                    Si ya tenía resultados, alineaciones o MVP, esos datos de esa liga se borrarán.
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <section class="domestic-manager-card">
+                        <div class="flex items-center justify-between gap-3 mb-4">
+                            <div>
+                                <h4 class="font-black text-lg text-slate-800">Liga 1</h4>
+                                <p class="text-xs text-slate-500">Selecciona exactamente los clubes que jugarán Liga 1.</p>
+                            </div>
+                            <label class="text-xs font-bold text-slate-600">
+                                Cantidad
+                                <input id="domestic-liga1-count" type="number" min="0" step="1"
+                                    class="ml-1 w-16 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-center font-black text-slate-800"
+                                    oninput="updateDomesticManagerCounts()">
+                            </label>
+                        </div>
+                        <div id="domestic-liga1-selected-count" class="text-[11px] font-bold text-indigo-600 mb-2"></div>
+                        <div id="domestic-liga1-team-list" class="space-y-2"></div>
+                    </section>
+
+                    <section class="domestic-manager-card">
+                        <div class="flex items-center justify-between gap-3 mb-4">
+                            <div>
+                                <h4 class="font-black text-lg text-slate-800">Liga 2</h4>
+                                <p class="text-xs text-slate-500">Un equipo no puede estar en Liga 1 y Liga 2 al mismo tiempo.</p>
+                            </div>
+                            <label class="text-xs font-bold text-slate-600">
+                                Cantidad
+                                <input id="domestic-liga2-count" type="number" min="0" step="1"
+                                    class="ml-1 w-16 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-center font-black text-slate-800"
+                                    oninput="updateDomesticManagerCounts()">
+                            </label>
+                        </div>
+                        <div id="domestic-liga2-selected-count" class="text-[11px] font-bold text-indigo-600 mb-2"></div>
+                        <div id="domestic-liga2-team-list" class="space-y-2"></div>
+                    </section>
+                </div>
+
+                <div class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                    <strong>Equipos sin liga:</strong>
+                    <span id="domestic-unassigned-teams">—</span>
+                    <span class="block mt-1 text-[10px] text-slate-400">
+                        Los equipos sin Liga 1/Liga 2 siguen disponibles para la Copa/Eliminatoria.
+                    </span>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-2 shrink-0">
+                <button onclick="closeModal('domestic-league-modal')" class="px-4 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-sm">
+                    Cancelar
+                </button>
+                <button onclick="saveDomesticLeagueSetup()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow">
+                    <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar ligas
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Crear / Editar Premio de Jugador -->
+    <div id="award-modal" class="modal-overlay">
+        <div class="bg-white rounded-xl shadow-2xl w-[94%] max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="bg-[#06244b] p-4 flex justify-between items-center text-white shrink-0">
+                <div>
+                    <h3 class="font-bold text-lg" id="award-modal-title">Nuevo premio</h3>
+                    <p class="text-xs text-blue-100 mt-0.5" id="award-modal-player"></p>
+                </div>
+                <button onclick="closeModal('award-modal')" class="hover:text-blue-200"><i class="fa-solid fa-xmark fa-lg"></i></button>
+            </div>
+
+            <div class="p-5 flex-1 overflow-y-auto">
+                <div class="grid grid-cols-1 md:grid-cols-[155px_1fr] gap-5">
+                    <div class="flex flex-col items-center gap-3">
+                        <img id="award-trophy-preview" src="https://placehold.co/180x200/f8fafc/94a3b8?text=Trofeo" class="award-editor-trophy-preview" alt="Vista previa del trofeo">
+                        <label class="cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg text-xs font-semibold transition-colors text-center w-full">
+                            <i class="fa-solid fa-upload mr-1"></i> Subir imagen
+                            <input id="award-trophy-file" type="file" accept="image/*" class="hidden" onchange="handleAwardTrophyFile(event)">
+                        </label>
+                        <button type="button" onclick="clearAwardTrophy()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-300 px-3 py-2 rounded-lg text-xs font-semibold transition-colors">
+                            <i class="fa-solid fa-eraser mr-1"></i> Quitar imagen
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-[1fr_130px] gap-4 content-start">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Nombre del premio</label>
+                            <input id="award-title-input" type="text" placeholder="Ej. Ganador del Balón de Oro" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 focus:ring-amber-500 focus:border-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Veces ganadas</label>
+                            <input id="award-times-input" type="number" min="1" value="1" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-bold text-center focus:ring-amber-500 focus:border-amber-500">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Imagen del trofeo (URL opcional)</label>
+                            <input id="award-trophy-url" type="text" placeholder="https://... o usa Subir imagen" oninput="previewAwardTrophy(this.value)" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 focus:ring-amber-500 focus:border-amber-500">
+                            <p class="text-[11px] text-slate-400 mt-1">Las imágenes subidas desde tu dispositivo se comprimen antes de guardarse.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 border-t border-slate-200 pt-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h4 class="font-bold text-slate-700">Años / temporadas del premio</h4>
+                            <p class="text-xs text-slate-400">Ejemplo: “2023”, un escudo pequeño y “Inter Miami CF”. Cada fila puede tener su propia imagen.</p>
+                        </div>
+                        <button type="button" onclick="addAwardEntryRow()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-plus"></i> Añadir fila
+                        </button>
+                    </div>
+                    <div id="award-entries-editor" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-2 shrink-0">
+                <button onclick="closeModal('award-modal')" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold py-2.5 px-4 rounded-lg transition-colors">Cancelar</button>
+                <button onclick="saveAward()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-5 rounded-lg shadow transition-colors flex items-center gap-2">
+                    <i class="fa-solid fa-floppy-disk"></i> Guardar premio
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Fondo personalizado por sección -->
+    <div id="section-background-modal" class="modal-overlay">
+        <div class="bg-white rounded-xl shadow-2xl w-[92%] max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="bg-slate-800 p-4 flex justify-between items-center text-white">
+                <div>
+                    <h3 class="font-bold text-lg" id="section-background-title">Fondo de sección</h3>
+                    <p class="text-xs text-slate-300 mt-0.5">Puedes usar una foto de tu dispositivo o una imagen mediante URL.</p>
+                </div>
+                <button onclick="closeModal('section-background-modal')" class="hover:text-slate-300"><i class="fa-solid fa-xmark fa-lg"></i></button>
+            </div>
+            <div class="p-5 flex-1 overflow-y-auto">
+                <div id="section-background-preview" class="rounded-xl border border-slate-200 bg-slate-100 flex items-center justify-center text-slate-400 text-sm mb-5 overflow-hidden">
+                    Sin fondo personalizado
+                </div>
+
+                <input type="file" id="section-background-file" accept="image/*" class="hidden">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                    <button onclick="selectBackgroundFile()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-lg transition-colors flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-upload"></i> Elegir foto
+                    </button>
+                    <button onclick="removeSectionBackground()" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-semibold py-2.5 px-4 rounded-lg transition-colors flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-trash"></i> Quitar fondo
+                    </button>
+                </div>
+
+                <div class="border-t border-slate-200 pt-4">
+                    <label for="section-background-url" class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-2">O pegar URL de imagen</label>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="section-background-url" placeholder="https://ejemplo.com/fondo.jpg" class="flex-1 border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-emerald-500">
+                        <button onclick="applyBackgroundUrl()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-4 rounded-lg transition-colors whitespace-nowrap">
+                            Aplicar URL
+                        </button>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-2">Las fotos elegidas desde tu dispositivo se comprimen antes de guardarse en este navegador.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Modal: Música de Página de Equipo -->
+    <div id="club-music-modal" class="modal-overlay">
+        <div class="bg-white rounded-xl shadow-2xl w-[94%] max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="bg-violet-800 p-4 flex justify-between items-center text-white shrink-0">
+                <div>
+                    <h3 id="club-music-modal-title" class="font-bold text-lg">Música del Equipo</h3>
+                    <p class="text-xs text-violet-100 mt-0.5">Configura una canción distinta para cada club.</p>
+                </div>
+                <button onclick="closeClubMusicManager()" class="hover:text-violet-200"><i class="fa-solid fa-xmark fa-lg"></i></button>
+            </div>
+
+            <div class="p-5 flex-1 overflow-y-auto">
+                <div class="club-music-editor-note mb-4">
+                    <i class="fa-solid fa-circle-info mr-1"></i>
+                    Puedes usar una URL directa de audio (MP3, M4A, OGG, WAV, etc.) o subir un archivo a Firebase Storage.
+                    Los enlaces normales de YouTube o Spotify no son archivos de audio directos.
+                </div>
+
+                <div class="grid grid-cols-1 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Nombre visible de la canción</label>
+                        <input id="club-music-title-input" type="text" placeholder="Ej. Billie Jean · Michael Jackson"
+                            class="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-violet-400">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">URL directa del audio</label>
+                        <input id="club-music-url-input" type="url" placeholder="https://.../cancion.mp3"
+                            class="w-full border border-slate-300 rounded-lg p-2.5 text-sm outline-none focus:ring-2 focus:ring-violet-400">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">O subir archivo</label>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <label class="cursor-pointer bg-violet-600 hover:bg-violet-700 text-white px-4 py-2.5 rounded-lg text-sm font-bold transition-colors text-center shrink-0">
+                                <i class="fa-solid fa-upload mr-1"></i> Elegir audio
+                                <input id="club-music-file-input" type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav,.aac,.flac" class="hidden" onchange="handleClubMusicFileSelect(this)">
+                            </label>
+                            <div id="club-music-file-name" class="club-music-file-name flex-1">Ningún archivo nuevo seleccionado</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Empezar en (segundos)</label>
+                            <input id="club-music-start-input" type="number" min="0" step="0.1" value="0"
+                                class="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-violet-400">
+                            <p class="text-[10px] text-slate-400 mt-1">Ejemplo: 42.5 empieza en 00:42.5.</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Terminar en (segundos)</label>
+                            <input id="club-music-end-input" type="number" min="0" step="0.1" placeholder="Vacío = hasta el final"
+                                class="w-full border border-slate-300 rounded-lg p-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-violet-400">
+                            <p class="text-[10px] text-slate-400 mt-1">Al llegar aquí, vuelve al segundo inicial.</p>
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                        <div class="text-xs font-bold text-slate-700 mb-2"><i class="fa-solid fa-headphones mr-1"></i> Probar fragmento</div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="previewClubMusicConfig()" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-2 rounded-lg text-xs font-bold">
+                                <i class="fa-solid fa-play mr-1"></i> Escuchar
+                            </button>
+                            <button type="button" onclick="stopClubMusicPreview()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-3 py-2 rounded-lg text-xs font-bold">
+                                <i class="fa-solid fa-stop mr-1"></i> Detener
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row sm:justify-between gap-2 shrink-0">
+                <button type="button" onclick="removeClubMusicConfig()" class="bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 px-4 py-2.5 rounded-lg text-sm font-bold">
+                    <i class="fa-solid fa-trash mr-1"></i> Quitar música
+                </button>
+                <div class="flex gap-2 justify-end">
+                    <button type="button" onclick="closeClubMusicManager()" class="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 px-4 py-2.5 rounded-lg text-sm font-bold">Cancelar</button>
+                    <button id="club-music-save-btn" type="button" onclick="saveClubMusicConfig()" class="bg-violet-600 hover:bg-violet-700 text-white px-4 py-2.5 rounded-lg text-sm font-bold">
+                        <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar música
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Historial de Ligas / Eliminatorias -->
+    <div id="history-modal" class="modal-overlay">
+        <div class="bg-white rounded-xl shadow-2xl w-[92%] max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
+            <div class="bg-slate-800 p-4 flex justify-between items-center text-white">
+                <div>
+                    <h3 class="font-bold text-lg" id="history-modal-title">Historial</h3>
+                    <p id="history-modal-subtitle" class="text-xs text-slate-300 mt-0.5"></p>
+                </div>
+                <button onclick="closeModal('history-modal')" class="hover:text-slate-300"><i class="fa-solid fa-xmark fa-lg"></i></button>
+            </div>
+            <div class="p-4 flex-1 overflow-y-auto bg-slate-50" id="history-modal-content"></div>
+        </div>
+    </div>
+
+    <!-- Modal: Gestión de Plantilla -->
+    <div id="roster-modal" class="modal-overlay">
+        <div class="bg-white rounded-xl shadow-2xl w-[90%] max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="bg-slate-800 p-4 flex justify-between items-center text-white">
+                <h3 class="font-bold text-lg" id="roster-team-name">Gestionar Plantilla</h3>
+                <button onclick="closeModal('roster-modal')" class="hover:text-slate-300"><i class="fa-solid fa-xmark fa-lg"></i></button>
+            </div>
+            <div class="p-4 flex-1 overflow-y-auto">
+                <div class="flex gap-2 mb-4">
+                    <input type="text" id="new-player-name" placeholder="Nombre" class="border rounded p-2 flex-1 text-sm">
+                    <input type="number" id="new-player-num" placeholder="Dorsal" class="border rounded p-2 w-20 text-sm">
+                    <input type="text" id="new-player-img" placeholder="URL Foto Cara" class="border rounded p-2 flex-1 text-sm">
+                    <button onclick="addNewPlayer()" class="bg-emerald-600 text-white px-4 rounded hover:bg-emerald-700 font-bold"><i class="fa-solid fa-plus"></i></button>
+                </div>
+                <div id="players-list" class="space-y-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Trofeos del Equipo -->
+    <div id="team-trophy-modal" class="modal-overlay">
+        <div class="bg-white rounded-xl shadow-2xl w-[94%] max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="bg-[#06244b] p-4 flex justify-between items-center text-white shrink-0">
+                <div>
+                    <h3 class="font-bold text-lg" id="team-trophy-modal-title">Nuevo trofeo del equipo</h3>
+                    <p class="text-xs text-blue-100 mt-0.5" id="team-trophy-modal-team"></p>
+                </div>
+                <button onclick="closeModal('team-trophy-modal')" class="hover:text-blue-200"><i class="fa-solid fa-xmark fa-lg"></i></button>
+            </div>
+
+            <div class="p-5 flex-1 overflow-y-auto">
+                <div class="grid grid-cols-1 md:grid-cols-[155px_1fr] gap-5">
+                    <div class="flex flex-col items-center gap-3">
+                        <img id="team-trophy-preview" src="https://placehold.co/180x200/f8fafc/94a3b8?text=Trofeo" class="award-editor-trophy-preview" alt="Vista previa del trofeo">
+                        <label class="cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-lg text-xs font-semibold transition-colors text-center w-full">
+                            <i class="fa-solid fa-upload mr-1"></i> Subir imagen
+                            <input id="team-trophy-file" type="file" accept="image/*" class="hidden" onchange="handleTeamTrophyFile(event)">
+                        </label>
+                        <button type="button" onclick="clearTeamTrophyImage()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-300 px-3 py-2 rounded-lg text-xs font-semibold transition-colors">
+                            <i class="fa-solid fa-eraser mr-1"></i> Quitar imagen
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-[1fr_130px] gap-4 content-start">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Nombre del premio</label>
+                            <input id="team-trophy-name" type="text" placeholder="Ej. UEFA Champions League winner" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 focus:ring-amber-500 focus:border-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Veces ganadas</label>
+                            <input id="team-trophy-times" type="number" min="1" value="1" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 font-bold text-center focus:ring-amber-500 focus:border-amber-500">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">Imagen del trofeo (URL opcional)</label>
+                            <input id="team-trophy-img" type="text" placeholder="https://... o usa Subir imagen" oninput="previewTeamTrophy(this.value)" class="w-full bg-white border border-slate-300 text-slate-900 text-sm rounded-lg p-2.5 focus:ring-amber-500 focus:border-amber-500">
+                            <p class="text-[11px] text-slate-400 mt-1">Las imágenes subidas desde tu dispositivo se comprimen antes de guardarse.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 border-t border-slate-200 pt-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h4 class="font-bold text-slate-700">Años / temporadas del premio</h4>
+                            <p class="text-xs text-slate-400">Cada fila puede tener temporada, detalle y su propia imagen. Al guardar, el trofeo también se copia a los jugadores actuales de la plantilla.</p>
+                        </div>
+                        <button type="button" onclick="addTeamTrophyEntryRow()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-plus"></i> Añadir fila
+                        </button>
+                    </div>
+                    <div id="team-trophy-entries-editor" class="space-y-2"></div>
+                </div>
+
+                <div class="mt-6 border-t border-slate-200 pt-5">
+                    <div class="flex items-center justify-between gap-3 mb-3">
+                        <div>
+                            <h4 class="font-bold text-slate-700"><i class="fa-solid fa-clock-rotate-left text-amber-500 mr-1"></i> Historial de copas del equipo</h4>
+                            <p class="text-xs text-slate-400">Editar o borrar un trofeo también actualiza sus copias automáticas en los jugadores vinculados.</p>
+                        </div>
+                        <span id="team-trophy-count" class="text-xs font-bold text-slate-400"></span>
+                    </div>
+                    <div id="team-trophy-list" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-200 bg-slate-50 flex justify-end gap-2 shrink-0">
+                <button id="team-trophy-cancel-edit" onclick="cancelTeamTrophyEdit()" class="hidden bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold py-2.5 px-4 rounded-lg transition-colors">Cancelar edición</button>
+                <button onclick="closeModal('team-trophy-modal')" class="bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-semibold py-2.5 px-4 rounded-lg transition-colors">Cerrar</button>
+                <button id="team-trophy-save-btn" onclick="saveTeamTrophy()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-5 rounded-lg shadow transition-colors flex items-center gap-2">
+                    <i class="fa-solid fa-floppy-disk"></i> Guardar trofeo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Alineaciones y Valoraciones -->
+    <div id="lineup-modal" class="modal-overlay">
+        <div class="bg-slate-900 rounded-xl shadow-2xl w-[95%] max-w-6xl max-h-[95vh] flex flex-col overflow-hidden border border-slate-700">
+            <div class="bg-slate-950 p-3 flex justify-between items-center text-white border-b border-slate-700 shrink-0">
+                <h3 id="lineup-modal-title" class="font-bold text-lg">Alineaciones y Estadísticas</h3>
+                <div class="flex items-center gap-2">
+                    <button onclick="closeModal('lineup-modal')" class="bg-slate-700 px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-slate-600 shadow-sm">
+                        <i class="fa-solid fa-xmark mr-1"></i> Cerrar
+                    </button>
+                    <button id="lineup-save-btn" data-admin-only onclick="saveAndCloseLineup()" class="bg-emerald-600 px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-emerald-500 shadow-sm">
+                        <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar
+                    </button>
+                </div>
+            </div>
+            
+            <div class="p-4 flex-1 overflow-y-auto bg-slate-900">
+                <!-- VISTA SIMPLE PARA ESPECTADORES -->
+                <div id="lineup-viewer-content" class="hidden">
+                    <div id="lineup-viewer-score" class="mb-5"></div>
+
+                    <div class="flex justify-between text-slate-300 font-bold px-4 sm:px-16 mb-2 text-sm">
+                        <div id="spectator-formation-home" class="bg-slate-800 px-3 py-1 rounded border border-slate-700 shadow-sm">4-3-3</div>
+                        <div id="spectator-formation-away" class="bg-slate-800 px-3 py-1 rounded border border-slate-700 shadow-sm">4-3-3</div>
+                    </div>
+
+                    <div class="pitch-container mb-6" id="spectator-visual-pitch" style="pointer-events:none;">
+                        <div class="pitch-half home-side" id="spectator-pitch-home"></div>
+                        <div class="pitch-half away-side" id="spectator-pitch-away"></div>
+                    </div>
+
+                    <div id="lineup-viewer-teams" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+                </div>
+
+                <!-- SCOREBOARD SUPERIOR (ESTILO IMAGEN) -->
+                <div id="lineup-scoreboard" class="lineup-admin-section flex justify-center items-center gap-2 sm:gap-6 mb-6 mt-1 w-full max-w-3xl mx-auto border-b border-slate-700/50 pb-5"></div>
+
+                <div class="lineup-admin-section flex justify-between text-slate-300 font-bold px-16 mb-2 text-sm">
+                    <div id="formation-display-home" class="bg-slate-800 px-3 py-1 rounded border border-slate-700 shadow-sm">4-3-3</div>
+                    <div id="formation-display-away" class="bg-slate-800 px-3 py-1 rounded border border-slate-700 shadow-sm">4-3-3</div>
+                </div>
+                
+                <div class="lineup-admin-section pitch-container mb-2" id="visual-pitch">
+                    <div class="pitch-half home-side" id="pitch-home"></div>
+                    <div class="pitch-half away-side" id="pitch-away"></div>
+                </div>
+
+                <!-- SECCIÓN DE SUSTITUCIONES ESTILO SOFASCORE -->
+                <div class="lineup-admin-section text-center text-slate-300 font-bold my-4 text-sm bg-slate-800 py-1.5 rounded-lg border border-slate-700 shadow-sm">Sustituciones</div>
+                <div class="lineup-admin-section grid grid-cols-2 gap-4 mb-6" id="visual-subs">
+                    <div class="flex flex-col gap-1.5" id="subs-home"></div>
+                    <div class="flex flex-col gap-1.5" id="subs-away"></div>
+                </div>
+
+                <!-- EDITOR DE ALINEACIÓN Y CAMBIOS -->
+                <div class="lineup-admin-section grid grid-cols-2 gap-4">
+                    <div class="bg-slate-800 p-3 rounded text-white border border-slate-700" id="editor-home"></div>
+                    <div class="bg-slate-800 p-3 rounded text-white border border-slate-700" id="editor-away"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenedor para notificaciones (Toasts) -->
+    <div id="toast-container"></div>
+
+    <!-- Acceso de administrador -->
+    <div id="admin-login-modal" class="fixed inset-0 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+        <div id="admin-login-card" class="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-2xl p-6 text-slate-800">
+            <div class="flex items-start justify-between gap-4 mb-5">
+                <div>
+                    <h2 class="text-xl font-black flex items-center gap-2"><i class="fa-solid fa-shield-halved text-emerald-600"></i> Administrador</h2>
+                    <p class="text-sm text-slate-500 mt-1">Solo la cuenta autorizada puede modificar la liga.</p>
+                </div>
+                <button type="button" onclick="closeAdminLogin()" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Correo</label>
+            <input id="admin-email" type="email" autocomplete="username" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 mb-3 outline-none focus:ring-2 focus:ring-emerald-400" placeholder="tu-correo@ejemplo.com">
+            <label class="block text-xs font-bold text-slate-600 mb-1">Contraseña</label>
+            <input id="admin-password" type="password" autocomplete="current-password" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 mb-4 outline-none focus:ring-2 focus:ring-emerald-400" placeholder="••••••••">
+            <p id="admin-login-error" class="hidden text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mb-3"></p>
+            <button type="button" onclick="adminLogin()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl py-2.5">
+                <i class="fa-solid fa-right-to-bracket mr-2"></i>Entrar como administrador
+            </button>
+            <p class="text-[11px] text-slate-400 mt-3 text-center">Los visitantes no necesitan iniciar sesión.</p>
+            <p class="text-[11px] text-amber-600 mt-2 text-center font-semibold">Esta versión contiene internamente la copia recuperada de la liga como protección adicional.</p>
+        </div>
+    </div>
+
+    <!-- Pantalla de carga inicial -->
+    <div id="loading-screen" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex flex-col items-center justify-center text-white">
+        <i class="fa-solid fa-circle-notch fa-spin text-5xl text-emerald-400 mb-4"></i>
+        <h2 class="text-xl font-semibold">Cargando Liga...</h2>
+    </div>
+
+    <script type="module" src="src/app.js"></script>
+</body>
+</html>

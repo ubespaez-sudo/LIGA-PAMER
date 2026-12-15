@@ -1,0 +1,3019 @@
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .glass-panel {
+            background: white;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            border: 1px solid #e2e8f0;
+        }
+
+        .team-logo {
+            width: 32px;
+            height: 32px;
+            object-fit: contain;
+        }
+
+        .team-logo-lg {
+            width: 48px;
+            height: 48px;
+            object-fit: contain;
+        }
+
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        #toast-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toast {
+            background-color: #10b981;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .toast.hiding {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        .bracket {
+            display: flex;
+            flex-direction: row;
+            width: 100%;
+            overflow-x: auto;
+            padding: 20px 0;
+        }
+
+        .bracket-column {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+            flex: 1;
+            min-width: 250px;
+            padding: 0 10px;
+            position: relative;
+        }
+
+        .bracket-match {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.5rem;
+            margin: 10px 0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        .bracket-team {
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .bracket-team:last-child {
+            border-bottom: none;
+        }
+        
+        .bracket-team.winner {
+            font-weight: bold;
+            background-color: #f8fafc;
+        }
+
+        .bracket-score-input {
+            width: 40px;
+            text-align: center;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            margin-left: auto;
+            padding: 2px;
+        }
+
+        .bracket-column:not(:last-child) .bracket-match::after {
+            content: '';
+            position: absolute;
+            right: -20px;
+            top: 50%;
+            width: 20px;
+            border-top: 2px solid #cbd5e1;
+        }
+
+        .bracket-score-header {
+            display: flex;
+            justify-content: flex-end;
+            gap: 4px;
+            padding-right: 12px;
+            font-size: 0.65rem;
+            color: #94a3b8;
+            margin-bottom: 2px;
+        }
+
+        .bracket-score-header span {
+            width: 32px;
+            text-align: center;
+        }
+
+        .bracket-score-input.two-legged {
+            width: 32px;
+            margin-left: 4px;
+        }
+
+        .bracket-score-total {
+            width: 32px;
+            margin-left: 4px;
+            text-align: center;
+            font-weight: bold;
+            background-color: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            padding: 2px;
+            display: inline-block;
+        }
+        .rank-champions { border-left: 4px solid #3b82f6 !important; }
+        .rank-europa { border-left: 4px solid #f97316 !important; }
+        .rank-relegation { border-left: 4px solid #ef4444 !important; }
+        .rank-promotion { border-left: 4px solid #22c55e !important; }
+        .rank-none { border-left: 4px solid transparent !important; }
+
+        /* ESTILOS DE LA CANCHA Y JUGADORES */
+        .modal-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(4px); z-index: 100; justify-content: center; align-items: center;
+        }
+        .modal-overlay.active { display: flex; }
+        
+        .pitch-container {
+            background-color: #1e2420; 
+            border: 2px solid #ffffff33;
+            border-radius: 8px;
+            height: 400px;
+            width: 100%;
+            position: relative;
+            display: flex;
+            overflow: hidden;
+            background-image: linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        
+        .pitch-container::after {
+            content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px;
+            background: #ffffff33; transform: translateX(-50%);
+        }
+        .pitch-container::before {
+            content: ''; position: absolute; top: 50%; left: 50%; width: 100px; height: 100px;
+            border: 2px solid #ffffff33; border-radius: 50%; transform: translate(-50%, -50%);
+        }
+
+        .pitch-half {
+            width: 50%; display: flex; padding: 20px 10px;
+        }
+        .pitch-half.home-side { flex-direction: row; }
+        .pitch-half.away-side { flex-direction: row-reverse; }
+
+        .tactical-line {
+            display: flex; flex-direction: column; justify-content: space-evenly; flex: 1; align-items: center;
+        }
+
+        .player-node {
+            display: flex; flex-direction: column; align-items: center; position: relative; width: 60px;
+            cursor: grab;
+            z-index: 10;
+            user-select: none;
+            touch-action: none;
+        }
+        .player-node:active {
+            cursor: grabbing;
+            z-index: 20;
+        }
+
+        .player-face {
+            width: 45px; height: 45px; border-radius: 50%; border: 2px solid #fff;
+            background: #334155; object-fit: cover; z-index: 2;
+        }
+
+        .player-rating {
+            font-size: 11px; font-weight: 800; color: white; padding: 2px 6px;
+            border-radius: 4px; margin-top: -8px; z-index: 3; box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+        }
+
+        .rating-blue { background-color: #0ea5e9; } 
+        .rating-green { background-color: #22c55e; } 
+        .rating-yellow { background-color: #eab308; } 
+        .rating-red { background-color: #ef4444; } 
+        .rating-sub { background-color: #64748b; } 
+
+        .player-name-plate {
+            font-size: 10px; color: white; font-weight: 600; text-align: center;
+            margin-top: 2px; text-shadow: 1px 1px 2px black;
+            display: flex; align-items: center; gap: 3px; white-space: nowrap;
+        }
+        
+        .sub-icon { font-size: 10px; color: #fb923c; background: white; border-radius: 50%; padding: 1px; }
+
+        .spectator-event-stack {
+            position: absolute;
+            top: -6px;
+            left: -4px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            z-index: 4;
+            pointer-events: none;
+        }
+        .spectator-event-right {
+            position: absolute;
+            top: -6px;
+            right: -4px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            z-index: 4;
+            pointer-events: none;
+        }
+        .spectator-event-chip {
+            min-width: 16px;
+            height: 16px;
+            padding: 0 4px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            background: rgba(255,255,255,0.96);
+            color: #0f172a;
+            border: 1px solid rgba(15,23,42,0.18);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.22);
+            font-size: 9px;
+            font-weight: 800;
+            line-height: 1;
+            white-space: nowrap;
+        }
+        .spectator-event-chip.goal { color: #0f172a; }
+        .spectator-event-chip.assist { color: #2563eb; }
+        .spectator-event-chip.sub-in { color: #16a34a; }
+        .spectator-event-chip.sub-out { color: #dc2626; }
+        .spectator-event-chip.yellow {
+            border-radius: 4px;
+            width: 12px;
+            min-width: 12px;
+            padding: 0;
+            background: #facc15;
+            color: transparent;
+            border-color: rgba(120,53,15,0.26);
+        }
+        .spectator-event-chip.red {
+            border-radius: 4px;
+            width: 12px;
+            min-width: 12px;
+            padding: 0;
+            background: #ef4444;
+            color: transparent;
+            border-color: rgba(127,29,29,0.35);
+        }
+        .spectator-event-chip .fa-futbol,
+        .spectator-event-chip .fa-right-left,
+        .spectator-event-chip .fa-handshake-angle,
+        .spectator-event-chip .fa-arrow-right,
+        .spectator-event-chip .fa-arrow-left {
+            font-size: 9px;
+        }
+        .spectator-event-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            flex-wrap: wrap;
+        }
+        .spectator-event-minute {
+            color: #94a3b8;
+            font-size: 10px;
+            font-weight: 700;
+        }
+        .spectator-subs-note {
+            margin-top: 2px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            align-items: center;
+        }
+
+
+
+        /* --- PÁGINA / PERFIL DE EQUIPO --- */
+        .club-page-shell {
+            background: #141a1e;
+            color: #f8fafc;
+            border: 1px solid #26323a;
+            border-radius: 1rem;
+            overflow: hidden;
+            box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+        }
+        .club-page-hero {
+            padding: 22px;
+            background:
+                radial-gradient(circle at 10% 10%, rgba(99, 102, 241, 0.16), transparent 30%),
+                linear-gradient(135deg, #182026 0%, #0b1013 100%);
+            border-bottom: 1px solid #29343b;
+        }
+        .club-team-crest {
+            width: 92px;
+            height: 92px;
+            object-fit: contain;
+            padding: 5px;
+            border-radius: 22px;
+            background: rgba(255,255,255,.96);
+            border: 1px solid rgba(255,255,255,.18);
+            box-shadow: 0 9px 20px rgba(0,0,0,.22);
+            flex: 0 0 auto;
+        }
+        .club-match-preview {
+            min-height: 102px;
+            background: #090e11;
+            border: 1px solid #202a30;
+            border-radius: 12px;
+            padding: 12px;
+        }
+        .club-match-team-logo {
+            width: 25px;
+            height: 25px;
+            object-fit: contain;
+            border-radius: 999px;
+            background: white;
+            padding: 1px;
+            flex: 0 0 auto;
+        }
+        .club-metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 1px;
+            background: #29343b;
+            border-bottom: 1px solid #29343b;
+        }
+        .club-metric {
+            background: #11181c;
+            padding: 14px 10px;
+            text-align: center;
+            min-width: 0;
+        }
+        .club-metric-label {
+            color: #90a0ab;
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: .045em;
+            margin-bottom: 4px;
+        }
+        .club-metric-value {
+            font-size: 22px;
+            line-height: 1;
+            font-weight: 850;
+            color: #f8fafc;
+        }
+        .club-subnav-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: #171e22;
+            border-bottom: 1px solid #2b353c;
+            padding: 0 10px;
+        }
+        .club-subnav {
+            display: flex;
+            overflow-x: auto;
+            min-width: 0;
+            flex: 1 1 auto;
+        }
+        .club-subtab-btn {
+            border: 0;
+            border-bottom: 2px solid transparent;
+            background: transparent;
+            color: #82909a;
+            font-size: 12px;
+            font-weight: 800;
+            padding: 13px 16px 11px;
+            white-space: nowrap;
+            cursor: pointer;
+            flex: 0 0 auto;
+        }
+        .club-subtab-btn:hover { color: #dbeafe; }
+        .club-subtab-btn.active {
+            color: #a5b4fc;
+            border-bottom-color: #818cf8;
+        }
+        .club-phase-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 0 0 auto;
+            padding: 8px 0 8px 8px;
+        }
+        .club-phase-toolbar label {
+            color: #90a0ab;
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            white-space: nowrap;
+        }
+        .club-phase-select {
+            background: #08111d;
+            color: #f8fafc;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 8px 10px;
+            min-width: 220px;
+            font-size: 12px;
+            font-weight: 800;
+            outline: none;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
+        }
+        .club-phase-select:focus {
+            border-color: #60a5fa;
+            box-shadow: 0 0 0 2px rgba(96,165,250,.18);
+        }
+        .club-page-body {
+            background: #f8fafc;
+            color: #0f172a;
+            padding: 18px;
+        }
+        .club-section-card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 2px 7px rgba(15, 23, 42, 0.05);
+        }
+        .club-section-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 14px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 13px;
+            font-weight: 850;
+            color: #334155;
+            background: #f8fafc;
+        }
+        .club-fixture-row {
+            display: grid;
+            grid-template-columns: minmax(82px, .7fr) minmax(0, 1.6fr) 74px minmax(0, 1.6fr) 42px;
+            gap: 8px;
+            align-items: center;
+            padding: 11px 13px;
+            border-bottom: 1px solid #eef2f7;
+            font-size: 12px;
+        }
+        .club-fixture-row:last-child { border-bottom: 0; }
+        .club-result-pill {
+            width: 29px;
+            height: 29px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 900;
+        }
+        .club-result-win { background: #dcfce7; color: #15803d; }
+        .club-result-draw { background: #fef3c7; color: #b45309; }
+        .club-result-loss { background: #fee2e2; color: #b91c1c; }
+        .club-result-pending { background: #e2e8f0; color: #64748b; }
+        .club-player-card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 13px;
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            min-width: 0;
+        }
+        /* Nombre de jugador: usa el modo de la app (html.dark), no el dark mode del sistema/Tailwind. */
+        .club-player-name {
+            color: #1e293b !important;
+        }
+        html.dark .club-player-name {
+            color: #f8fafc !important;
+        }
+        .club-transfer-summary {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .club-transfer-summary-card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 13px;
+            padding: 12px 14px;
+            min-width: 0;
+        }
+        .club-transfer-summary-label {
+            color: #94a3b8;
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+        }
+        .club-transfer-summary-value {
+            margin-top: 2px;
+            color: #0f172a;
+            font-size: 23px;
+            line-height: 1.1;
+            font-weight: 900;
+        }
+        .club-transfer-summary-value.incoming { color: #059669; }
+        .club-transfer-summary-value.outgoing { color: #dc2626; }
+        .club-transfer-item {
+            display: grid;
+            grid-template-columns: 48px minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 11px;
+            padding: 12px 13px;
+            border-bottom: 1px solid #eef2f7;
+        }
+        .club-transfer-item:last-child { border-bottom: 0; }
+        .club-transfer-player-img {
+            width: 48px;
+            height: 48px;
+            border-radius: 999px;
+            object-fit: cover;
+            background: #e2e8f0;
+            border: 2px solid white;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, .14);
+        }
+        .club-transfer-name {
+            color: #0f172a;
+            font-size: 13px;
+            font-weight: 850;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .club-transfer-counterpart {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+            margin-top: 3px;
+            color: #64748b;
+            font-size: 11px;
+        }
+        .club-transfer-counterpart img {
+            width: 20px;
+            height: 20px;
+            border-radius: 999px;
+            object-fit: contain;
+            background: white;
+            border: 1px solid #e2e8f0;
+            padding: 1px;
+            flex: 0 0 auto;
+        }
+        .club-transfer-meta {
+            text-align: right;
+            min-width: 88px;
+        }
+        .club-transfer-type {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 7px;
+            border-radius: 999px;
+            font-size: 9px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+        }
+        .club-transfer-type.in { background: #dcfce7; color: #15803d; }
+        .club-transfer-type.out { background: #fee2e2; color: #b91c1c; }
+        .club-transfer-fee {
+            margin-top: 5px;
+            color: #334155;
+            font-size: 11px;
+            font-weight: 800;
+        }
+        .club-transfer-date {
+            margin-top: 2px;
+            color: #94a3b8;
+            font-size: 9px;
+        }
+
+        .club-trophy-summary {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .club-trophy-summary-card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 13px;
+            padding: 12px 14px;
+            min-width: 0;
+        }
+        .club-trophy-summary-label {
+            color: #94a3b8;
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+        }
+        .club-trophy-summary-value {
+            margin-top: 2px;
+            color: #0f172a;
+            font-size: 23px;
+            line-height: 1.1;
+            font-weight: 900;
+        }
+        .club-trophy-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+        }
+        .club-trophy-card {
+            position: relative;
+            min-height: 158px;
+            display: grid;
+            grid-template-columns: 94px minmax(0, 1fr);
+            align-items: center;
+            gap: 12px;
+            padding: 14px;
+            background: linear-gradient(135deg, #ffffff 0%, #fffbeb 100%);
+            border: 1px solid #fde68a;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 3px 10px rgba(120, 53, 15, .06);
+        }
+        .club-trophy-card::after {
+            content: '';
+            position: absolute;
+            width: 110px;
+            height: 110px;
+            border-radius: 999px;
+            right: -50px;
+            top: -50px;
+            background: rgba(251, 191, 36, .12);
+            pointer-events: none;
+        }
+        .club-trophy-image-wrap {
+            width: 94px;
+            height: 118px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 13px;
+            background: rgba(255,255,255,.86);
+            border: 1px solid #fde68a;
+        }
+        .club-trophy-image {
+            width: 76px;
+            height: 96px;
+            object-fit: contain;
+            filter: drop-shadow(0 5px 5px rgba(120,53,15,.18));
+        }
+        .club-trophy-fallback {
+            font-size: 56px;
+            color: #f59e0b;
+            filter: drop-shadow(0 4px 4px rgba(120,53,15,.16));
+        }
+        .club-trophy-season {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            width: fit-content;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background: #fef3c7;
+            color: #92400e;
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: .02em;
+        }
+        .club-trophy-title {
+            margin-top: 7px;
+            color: #0f172a;
+            font-size: 15px;
+            line-height: 1.2;
+            font-weight: 900;
+            overflow-wrap: anywhere;
+        }
+        .club-trophy-detail {
+            margin-top: 5px;
+            color: #64748b;
+            font-size: 11px;
+            line-height: 1.35;
+            overflow-wrap: anywhere;
+        }
+        .team-trophy-row {
+            display: grid;
+            grid-template-columns: 54px minmax(0, 1fr) auto;
+            gap: 10px;
+            align-items: center;
+            padding: 10px 11px;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #f8fafc;
+        }
+        .team-trophy-row-img {
+            width: 54px;
+            height: 54px;
+            object-fit: contain;
+            border-radius: 10px;
+            background: white;
+            border: 1px solid #e2e8f0;
+            padding: 4px;
+        }
+        .team-trophy-row-fallback {
+            width: 54px;
+            height: 54px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 10px;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #f59e0b;
+            font-size: 26px;
+        }
+
+        .club-player-avatar {
+            width: 48px;
+            height: 48px;
+            object-fit: cover;
+            border-radius: 999px;
+            background: #e2e8f0;
+            border: 2px solid white;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, .14);
+            flex: 0 0 auto;
+        }
+        .club-stat-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .club-stat-table th { background: #f8fafc; color: #64748b; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; padding: 10px 8px; text-align: center; }
+        .club-stat-table th:first-child, .club-stat-table td:first-child { text-align: left; }
+        .club-stat-table td { padding: 10px 8px; border-top: 1px solid #eef2f7; text-align: center; color: #475569; }
+        .club-stat-table td:first-child { color: #0f172a; font-weight: 750; }
+        .club-form-badge {
+            width: 29px; height: 29px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+            color: white; font-size: 11px; font-weight: 900;
+        }
+        .club-form-w { background: #16a34a; }
+        .club-form-d { background: #d97706; }
+        .club-form-l { background: #dc2626; }
+
+        html.dark .club-page-body { background: #0f172a; color: #e2e8f0; }
+        html.dark .club-section-card, html.dark .club-player-card { background: #1e293b; border-color: #334155; }
+        html.dark .club-section-title, html.dark .club-stat-table th { background: #172033; color: #cbd5e1; border-color: #334155; }
+        html.dark .club-fixture-row, html.dark .club-stat-table td { border-color: #334155; }
+        html.dark .club-stat-table td { color: #cbd5e1; }
+        html.dark .club-stat-table td:first-child { color: #f8fafc; }
+        html.dark .club-result-pending { background: #334155; color: #cbd5e1; }
+        html.dark .club-transfer-summary-card { background: #1e293b; border-color: #334155; }
+        html.dark .club-transfer-summary-value, html.dark .club-transfer-name { color: #f8fafc; }
+        html.dark .club-transfer-summary-value.incoming { color: #34d399; }
+        html.dark .club-transfer-summary-value.outgoing { color: #f87171; }
+        html.dark .club-transfer-item { border-color: #334155; }
+        html.dark .club-transfer-counterpart { color: #94a3b8; }
+        html.dark .club-transfer-counterpart img { background: #0f172a; border-color: #475569; }
+        html.dark .club-transfer-fee { color: #e2e8f0; }
+
+        html.dark .club-trophy-summary-card { background: #1e293b; border-color: #334155; }
+        html.dark .club-trophy-summary-value { color: #f8fafc; }
+        html.dark .club-trophy-card { background: linear-gradient(135deg, #1e293b 0%, #29210f 100%); border-color: #854d0e; }
+        html.dark .club-trophy-image-wrap { background: #0f172a; border-color: #854d0e; }
+        html.dark .club-trophy-title { color: #f8fafc; }
+        html.dark .club-trophy-detail { color: #cbd5e1; }
+        html.dark .club-trophy-season { background: rgba(245, 158, 11, .16); color: #fcd34d; }
+        html.dark .team-trophy-row { background: #0f172a; border-color: #334155; }
+        html.dark .team-trophy-row-img { background: #1e293b; border-color: #475569; }
+        html.dark .team-trophy-row-fallback { background: #29210f; border-color: #854d0e; color: #fbbf24; }
+
+        @media (max-width: 1100px) {
+            .club-trophy-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 900px) {
+            .club-metrics-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .club-trophy-summary { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 640px) {
+            .club-transfer-summary { grid-template-columns: 1fr; }
+            .club-transfer-item { grid-template-columns: 42px minmax(0, 1fr); }
+            .club-transfer-player-img { width: 42px; height: 42px; }
+            .club-transfer-meta { grid-column: 2; text-align: left; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+            .club-transfer-fee, .club-transfer-date { margin-top: 0; }
+            .club-trophy-grid { grid-template-columns: 1fr; }
+            .club-trophy-card { grid-template-columns: 76px minmax(0, 1fr); min-height: 138px; padding: 12px; }
+            .club-trophy-image-wrap { width: 76px; height: 96px; }
+            .club-trophy-image { width: 60px; height: 78px; }
+            .club-trophy-fallback { font-size: 44px; }
+            .club-team-crest { width: 76px; height: 76px; border-radius: 18px; }
+            .club-page-hero { padding: 16px; }
+            .club-metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .club-fixture-row { grid-template-columns: 66px minmax(0, 1fr) 58px minmax(0, 1fr) 30px; gap: 5px; padding: 10px 8px; font-size: 10px; }
+            .club-subnav-wrap { flex-direction: column; align-items: stretch; padding: 0 10px 10px; }
+            .club-phase-toolbar { width: 100%; justify-content: space-between; padding: 0; }
+            .club-phase-select { min-width: 0; width: 100%; }
+        }
+
+        /* --- FONDOS PERSONALIZADOS POR SECCIÓN --- */
+        .tab-content.has-section-background {
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            border-radius: 1rem;
+            padding: 1rem;
+            position: relative;
+            isolation: isolate;
+        }
+
+        .tab-content.has-section-background::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 1rem;
+            background: rgba(15, 23, 42, 0.18);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .tab-content.has-section-background > .glass-panel {
+            background: rgba(255, 255, 255, 0.62) !important;
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+        }
+
+        .background-btn {
+            background: rgba(255,255,255,0.92);
+            color: #475569;
+            border: 1px solid #cbd5e1;
+        }
+        .background-btn:hover { background: #f1f5f9; }
+
+        #section-background-preview {
+            min-height: 180px;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+        }
+
+        html.dark .tab-content.has-section-background::before {
+            background: rgba(2, 6, 23, 0.34);
+        }
+
+        html.dark .tab-content.has-section-background > .glass-panel {
+            background: rgba(30, 41, 59, 0.70) !important;
+        }
+
+        html.dark .background-btn {
+            background: #334155;
+            color: #e2e8f0;
+            border-color: #475569;
+        }
+        html.dark .background-btn:hover { background: #475569; }
+
+
+        /* --- PREMIOS / PALMARÉS DE JUGADORES --- */
+        .awards-toolbar {
+            background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 100%);
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+        }
+        .awards-player-avatar {
+            width: 64px;
+            height: 64px;
+            border-radius: 9999px;
+            object-fit: cover;
+            background: #e2e8f0;
+            border: 3px solid white;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
+        }
+        .awards-player-team-logo {
+            width: 28px;
+            height: 28px;
+            object-fit: contain;
+            background: white;
+            border-radius: 9999px;
+            padding: 2px;
+            border: 1px solid #e2e8f0;
+        }
+        .award-card {
+            background: white;
+            border: 1px solid #cbd5e1;
+            overflow: hidden;
+            min-height: 178px;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+        }
+        .award-card-header {
+            background: #06244b;
+            color: white;
+            min-height: 38px;
+        }
+        .award-card-body {
+            display: grid;
+            grid-template-columns: 128px 1fr;
+            min-height: 140px;
+        }
+        .award-trophy-zone {
+            border-right: 1px solid #dbe2ea;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 14px;
+            background: rgba(248, 250, 252, 0.75);
+        }
+        .award-trophy-img {
+            width: 98px;
+            height: 108px;
+            object-fit: contain;
+            filter: drop-shadow(0 4px 5px rgba(15, 23, 42, 0.18));
+        }
+        .award-entries-zone {
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 5px;
+        }
+        .award-entry-line {
+            display: grid;
+            grid-template-columns: minmax(58px, 84px) 28px 1fr;
+            align-items: center;
+            gap: 7px;
+            min-height: 23px;
+            font-size: 12px;
+        }
+        .award-entry-season {
+            color: #0f172a;
+            font-weight: 800;
+        }
+        .award-entry-mini-img,
+        .award-entry-mini-placeholder {
+            width: 24px;
+            height: 24px;
+            border-radius: 9999px;
+            border: 1px solid #dbe2ea;
+            background: white;
+            object-fit: contain;
+            padding: 2px;
+            box-sizing: border-box;
+            flex: 0 0 auto;
+        }
+        .award-entry-mini-placeholder {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #cbd5e1;
+            font-size: 10px;
+        }
+        .award-entry-detail {
+            color: #0369a1;
+            font-weight: 650;
+            overflow-wrap: anywhere;
+        }
+        .awards-player-search {
+            position: relative;
+        }
+        .awards-player-search-results {
+            position: absolute;
+            z-index: 60;
+            left: 0;
+            right: 0;
+            top: calc(100% + 6px);
+            max-height: 310px;
+            overflow-y: auto;
+            background: white;
+            border: 1px solid #cbd5e1;
+            border-radius: 0.75rem;
+            box-shadow: 0 14px 30px rgba(15, 23, 42, 0.16);
+        }
+        .awards-player-result {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 10px;
+            text-align: left;
+            border-bottom: 1px solid #f1f5f9;
+            transition: background-color .15s ease;
+        }
+        .awards-player-result:last-child { border-bottom: 0; }
+        .awards-player-result:hover,
+        .awards-player-result:focus { background: #fff7ed; outline: none; }
+        .awards-player-result-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 9999px;
+            object-fit: cover;
+            background: #e2e8f0;
+            flex: 0 0 auto;
+        }
+        .awards-player-result-team-logo {
+            width: 18px;
+            height: 18px;
+            object-fit: contain;
+            background: white;
+            border-radius: 9999px;
+            flex: 0 0 auto;
+        }
+        .award-editor-trophy-preview {
+            width: 125px;
+            height: 135px;
+            object-fit: contain;
+            background: #f8fafc;
+            border: 1px dashed #cbd5e1;
+            border-radius: 0.75rem;
+            padding: 10px;
+        }
+        .award-entry-editor-row {
+            display: grid;
+            grid-template-columns: minmax(95px, 0.55fr) minmax(150px, 1fr) minmax(230px, 1.35fr) 38px;
+            gap: 8px;
+            align-items: center;
+            padding: 8px;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.75rem;
+            background: #f8fafc;
+        }
+        .award-entry-image-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+        .award-entry-image-preview {
+            width: 38px;
+            height: 38px;
+            border-radius: 9999px;
+            object-fit: contain;
+            background: white;
+            border: 1px solid #cbd5e1;
+            padding: 3px;
+            flex: 0 0 auto;
+        }
+        @media (max-width: 720px) {
+            .award-entry-editor-row { grid-template-columns: 1fr; }
+            .award-entry-editor-delete { justify-self: end; }
+        }
+        @media (max-width: 520px) {
+            .award-card-body { grid-template-columns: 105px 1fr; }
+            .award-trophy-img { width: 78px; height: 92px; }
+            .award-entry-line { grid-template-columns: 58px 26px 1fr; }
+        }
+        html.dark .awards-toolbar { background: #0f172a; border-color: #334155; }
+        html.dark .award-card { background: #1e293b; border-color: #475569; }
+        html.dark .award-trophy-zone { background: #172033; border-color: #475569; }
+        html.dark .award-entry-season { color: #f8fafc; }
+        html.dark .award-entry-detail { color: #7dd3fc; }
+        html.dark .award-editor-trophy-preview { background: #0f172a; border-color: #475569; }
+        html.dark .award-entry-mini-img, html.dark .award-entry-mini-placeholder { background: #0f172a; border-color: #475569; }
+        html.dark .awards-player-search-results { background: #1e293b; border-color: #475569; }
+        html.dark .awards-player-result { border-color: #334155; }
+        html.dark .awards-player-result:hover, html.dark .awards-player-result:focus { background: #334155; }
+        html.dark .award-entry-editor-row { background: #0f172a; border-color: #334155; }
+        html.dark .award-entry-image-preview { background: #0f172a; border-color: #475569; }
+
+        /* --- FICHA COMPLETA DEL JUGADOR EN PALMARÉS --- */
+        .awards-player-profile {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(235px, 310px);
+            gap: 14px;
+            align-items: stretch;
+        }
+        .awards-player-profile-main {
+            min-width: 0;
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            border: 1px solid #dbe2ea;
+            background: rgba(255,255,255,.82);
+        }
+        .awards-market-card {
+            position: relative;
+            overflow: hidden;
+            min-height: 96px;
+            padding: 11px 13px;
+            border-radius: 14px;
+            border: 1px solid #93c5fd;
+            background: linear-gradient(135deg, #2563eb 0%, #60a5fa 100%);
+            color: white;
+            box-shadow: 0 7px 18px rgba(37, 99, 235, .16);
+        }
+        .awards-market-card::after {
+            content: '';
+            position: absolute;
+            width: 110px;
+            height: 110px;
+            border-radius: 999px;
+            right: -38px;
+            top: -48px;
+            background: rgba(255,255,255,.12);
+            pointer-events: none;
+        }
+        .awards-market-label {
+            position: relative;
+            z-index: 1;
+            font-size: 10px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: .065em;
+            color: #dbeafe;
+        }
+        .awards-market-editor {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            margin-top: 7px;
+        }
+        .awards-market-input {
+            width: 100%;
+            min-width: 0;
+            border: 1px solid rgba(255,255,255,.35) !important;
+            border-radius: 9px !important;
+            background: rgba(255,255,255,.13) !important;
+            color: white !important;
+            font-size: 22px !important;
+            line-height: 1 !important;
+            font-weight: 900 !important;
+            padding: 9px 10px !important;
+            outline: none !important;
+        }
+        .awards-market-input::placeholder { color: rgba(255,255,255,.72); }
+        .awards-market-input:focus {
+            border-color: rgba(255,255,255,.8) !important;
+            box-shadow: 0 0 0 2px rgba(255,255,255,.15) !important;
+        }
+        .awards-market-save {
+            width: 38px;
+            height: 38px;
+            flex: 0 0 auto;
+            border-radius: 9px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255,255,255,.18);
+            border: 1px solid rgba(255,255,255,.28);
+            color: white;
+            transition: .15s ease;
+        }
+        .awards-market-save:hover { background: rgba(255,255,255,.28); }
+        .awards-market-updated {
+            position: relative;
+            z-index: 1;
+            margin-top: 5px;
+            color: #dbeafe;
+            font-size: 9px;
+        }
+
+        .awards-profile-section {
+            margin-bottom: 16px;
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            background: white;
+            box-shadow: 0 2px 7px rgba(15,23,42,.05);
+        }
+        .awards-profile-section-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 11px 13px;
+            border-bottom: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #334155;
+            font-size: 13px;
+            font-weight: 900;
+        }
+        .awards-stat-total-grid {
+            display: grid;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            gap: 1px;
+            background: #e2e8f0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .awards-stat-total {
+            min-width: 0;
+            padding: 11px 8px;
+            text-align: center;
+            background: white;
+        }
+        .awards-stat-total-label {
+            color: #94a3b8;
+            font-size: 9px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+        }
+        .awards-stat-total-value {
+            margin-top: 2px;
+            color: #0f172a;
+            font-size: 22px;
+            line-height: 1;
+            font-weight: 900;
+        }
+        .awards-stat-table-wrap { overflow-x: auto; }
+        .awards-stat-table {
+            width: 100%;
+            min-width: 690px;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        .awards-stat-table th {
+            padding: 9px 10px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            color: #64748b;
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            text-align: center;
+        }
+        .awards-stat-table th:first-child,
+        .awards-stat-table th:nth-child(2),
+        .awards-stat-table td:first-child,
+        .awards-stat-table td:nth-child(2) { text-align: left; }
+        .awards-stat-table td {
+            padding: 9px 10px;
+            border-bottom: 1px solid #eef2f7;
+            color: #475569;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .awards-stat-table tbody tr:last-child td { border-bottom: 0; }
+        .awards-stat-season-row td {
+            background: #f8fafc;
+            color: #0f172a;
+            font-weight: 900;
+        }
+        .awards-stat-competition {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            color: #334155;
+            font-weight: 750;
+        }
+        .awards-stat-competition-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+            background: #60a5fa;
+            flex: 0 0 auto;
+        }
+        .awards-stat-empty {
+            padding: 18px;
+            color: #94a3b8;
+            text-align: center;
+            font-size: 12px;
+        }
+
+        .awards-history-table {
+            width: 100%;
+            min-width: 720px;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        .awards-history-table th {
+            padding: 9px 10px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            color: #64748b;
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            text-align: left;
+        }
+        .awards-history-table td {
+            padding: 10px;
+            border-bottom: 1px solid #eef2f7;
+            color: #475569;
+            vertical-align: middle;
+        }
+        .awards-history-table tbody tr:last-child td { border-bottom: 0; }
+        .awards-history-club {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 150px;
+            color: #0f172a;
+            font-weight: 800;
+        }
+        .awards-history-logo {
+            width: 27px;
+            height: 27px;
+            flex: 0 0 auto;
+            object-fit: contain;
+            border-radius: 999px;
+            background: white;
+            border: 1px solid #e2e8f0;
+            padding: 2px;
+        }
+        .awards-history-arrow {
+            color: #94a3b8;
+            text-align: center;
+        }
+        .awards-history-fee {
+            color: #059669;
+            font-weight: 850;
+            white-space: nowrap;
+        }
+        .awards-roster-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            border-radius: 999px;
+            padding: 3px 7px;
+            background: #e0f2fe;
+            color: #0369a1;
+            font-size: 9px;
+            font-weight: 900;
+            text-transform: uppercase;
+        }
+        .awards-trophies-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin: 4px 0 10px;
+            color: #334155;
+            font-size: 14px;
+            font-weight: 900;
+        }
+
+        html.dark .awards-player-profile-main,
+        html.dark .awards-profile-section,
+        html.dark .awards-stat-total {
+            background: #1e293b;
+            border-color: #334155;
+        }
+        html.dark .awards-profile-section-title,
+        html.dark .awards-stat-table th,
+        html.dark .awards-history-table th,
+        html.dark .awards-stat-season-row td {
+            background: #172033;
+            color: #cbd5e1;
+            border-color: #334155;
+        }
+        html.dark .awards-stat-total-grid { background: #334155; border-color: #334155; }
+        html.dark .awards-stat-total-value,
+        html.dark .awards-stat-season-row td,
+        html.dark .awards-history-club,
+        html.dark .awards-trophies-heading { color: #f8fafc; }
+        html.dark .awards-stat-table td,
+        html.dark .awards-history-table td { color: #cbd5e1; border-color: #334155; }
+        html.dark .awards-stat-competition { color: #e2e8f0; }
+        html.dark .awards-history-logo { background: #0f172a; border-color: #475569; }
+        html.dark .awards-roster-badge { background: rgba(14,165,233,.15); color: #7dd3fc; }
+
+        @media (max-width: 900px) {
+            .awards-player-profile { grid-template-columns: 1fr; }
+            .awards-stat-total-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
+        @media (max-width: 560px) {
+            .awards-stat-total-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .awards-market-input { font-size: 18px !important; }
+        }
+
+        /* --- TRASPASOS / MERCADO DE FICHAJES --- */
+        .transfer-card {
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+            min-height: 88px;
+        }
+        .transfer-avatar {
+            width: 52px;
+            height: 52px;
+            border-radius: 9999px;
+            object-fit: cover;
+            background: #f1f5f9;
+            border: 2px solid #fff;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.18);
+            flex: 0 0 auto;
+        }
+        .transfer-team-logo {
+            width: 34px;
+            height: 34px;
+            object-fit: contain;
+            background: white;
+            border-radius: 9999px;
+            padding: 2px;
+            flex: 0 0 auto;
+        }
+        .transfer-time-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #ffe4e6;
+            color: #ef4444;
+            border-radius: 5px;
+            padding: 3px 7px;
+            font-size: 11px;
+            font-weight: 600;
+            line-height: 1;
+        }
+        .transfer-time-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 9999px;
+            background: #f43f5e;
+        }
+        .transfer-fee-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #dcfce7;
+            color: #15803d;
+            border-radius: 5px;
+            padding: 3px 7px;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1;
+        }
+        .transfer-editor-preview {
+            width: 82px;
+            height: 82px;
+            border-radius: 9999px;
+            object-fit: cover;
+            border: 3px solid #fff;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
+            background: #e2e8f0;
+        }
+        html.dark .transfer-card { background: #1e293b; border-color: #334155; }
+        html.dark .transfer-time-badge { background: rgba(244, 63, 94, 0.16); color: #fda4af; }
+        html.dark .transfer-fee-badge { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+
+        /* --- ESTILOS DEL MODO OSCURO --- */
+        html.dark, html.dark body { background-color: #0f172a; color: #e2e8f0; }
+        html.dark .glass-panel, html.dark .bg-white { background-color: #1e293b !important; border-color: #334155 !important; }
+        html.dark .bg-slate-50, html.dark .bg-slate-100, html.dark .bg-slate-200 { background-color: #0f172a !important; border-color: #334155 !important; }
+        html.dark .text-slate-800, html.dark .text-slate-700, html.dark .text-slate-600 { color: #e2e8f0 !important; }
+        html.dark .text-slate-500 { color: #94a3b8 !important; }
+        html.dark input, html.dark select { background-color: #1e293b !important; color: #e2e8f0 !important; border-color: #475569 !important; }
+        html.dark .hover\:bg-slate-50:hover { background-color: #334155 !important; }
+        html.dark .even\:bg-slate-50\/50:nth-child(even) { background-color: #1e293b !important; }
+        html.dark .bracket-match { background: #1e293b; border-color: #334155; }
+        html.dark .bracket-team.winner { background-color: #0f172a; }
+        html.dark .bracket-team { border-bottom-color: #334155; }
+        html.dark table td, html.dark table th { border-color: #334155 !important; }
+        html.dark .bg-emerald-50\/50 { background-color: rgba(16, 185, 129, 0.1) !important; }
+
+
+        /* --- MODO ESPECTADOR / ADMINISTRADOR --- */
+        .admin-visible { display: none !important; }
+        body.admin-mode .admin-visible { display: inline-flex !important; }
+        body.admin-mode .admin-visible.admin-block { display: flex !important; }
+        .viewer-locked {
+            opacity: .62 !important;
+            cursor: not-allowed !important;
+        }
+        #admin-login-modal {
+            z-index: 120;
+        }
+        html.dark #admin-login-card {
+            background: #1e293b;
+            border-color: #475569;
+            color: #e2e8f0;
+        }
+        html.dark #admin-login-card input {
+            background: #0f172a !important;
+            border-color: #475569 !important;
+            color: #f8fafc !important;
+        }
+
+    
+        /* ==========================================================
+           CORRECCIONES DE TEMA: ELIMINATORIA / FACE TO FACE / CLUB
+           No dependen del dark mode del sistema operativo.
+           ========================================================== */
+
+        /* ---------- ELIMINATORIA ---------- */
+        .bracket-surface {
+            background: rgba(248, 250, 252, 0.94);
+            border-color: #cbd5e1;
+        }
+        #bracket-container .bracket-match {
+            color: #0f172a;
+        }
+        #bracket-container .bracket-team select {
+            color: #0f172a !important;
+        }
+        #bracket-container .bracket-score-input {
+            background: #ffffff !important;
+            color: #0f172a !important;
+            border-color: #cbd5e1 !important;
+        }
+        #bracket-container .bracket-score-total {
+            background: #f1f5f9;
+            color: #0f172a;
+            border-color: #cbd5e1;
+        }
+
+        html.dark .bracket-surface {
+            background: rgba(2, 6, 23, 0.86) !important;
+            border-color: #334155 !important;
+        }
+        html.dark #bracket-container {
+            color: #e2e8f0;
+        }
+        html.dark #bracket-container .bracket-match {
+            background: #111827 !important;
+            border-color: #475569 !important;
+            color: #e2e8f0 !important;
+            box-shadow: 0 3px 10px rgba(0,0,0,.22);
+        }
+        html.dark #bracket-container .bracket-team {
+            border-bottom-color: #334155 !important;
+            color: #e2e8f0 !important;
+        }
+        html.dark #bracket-container .bracket-team.winner {
+            background: #172033 !important;
+        }
+        html.dark #bracket-container .bracket-team select {
+            background: transparent !important;
+            color: #e2e8f0 !important;
+            border-color: transparent !important;
+        }
+        html.dark #bracket-container .bracket-team select option {
+            background: #0f172a;
+            color: #f8fafc;
+        }
+        html.dark #bracket-container .bracket-score-input {
+            background: #0f172a !important;
+            color: #f8fafc !important;
+            border-color: #475569 !important;
+        }
+        html.dark #bracket-container .bracket-score-total {
+            background: #1e293b !important;
+            color: #f8fafc !important;
+            border-color: #475569 !important;
+        }
+        html.dark #bracket-container .bracket-score-header,
+        html.dark #bracket-container .bracket-score-header .text-slate-500,
+        html.dark #bracket-container .text-slate-400 {
+            color: #cbd5e1 !important;
+        }
+        html.dark #bracket-container .bracket-column:not(:last-child) .bracket-match::after {
+            border-top-color: #64748b !important;
+        }
+        html.dark #bracket-container .bg-amber-50\/50 {
+            background: rgba(120, 53, 15, .22) !important;
+            border-color: #854d0e !important;
+        }
+        html.dark #bracket-container .bg-amber-50 {
+            background: rgba(120, 53, 15, .24) !important;
+            border-color: #a16207 !important;
+        }
+        html.dark #bracket-container .text-amber-800,
+        html.dark #bracket-container .text-amber-900 {
+            color: #fde68a !important;
+        }
+        html.dark #bracket-container .border-amber-300,
+        html.dark #bracket-container .border-amber-400,
+        html.dark #bracket-container .border-amber-100 {
+            border-color: #a16207 !important;
+        }
+        html.dark #bracket-container select.bracket-input {
+            background: #1e293b !important;
+            color: #f8fafc !important;
+        }
+
+        /* ---------- FACE TO FACE ---------- */
+        .f2f-team-card,
+        .f2f-history-card {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+        }
+        .f2f-center-card {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+        }
+        .f2f-team-name,
+        .f2f-main-text,
+        .f2f-history-team {
+            color: #0f172a;
+        }
+        .f2f-muted {
+            color: #64748b;
+        }
+        .f2f-separator {
+            color: #94a3b8;
+        }
+        .f2f-stat-card {
+            border: 1px solid;
+        }
+        .f2f-stat-green {
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+        }
+        .f2f-stat-neutral {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+        }
+        .f2f-stat-blue {
+            background: #eff6ff;
+            border-color: #bfdbfe;
+        }
+        .f2f-stat-label {
+            color: #475569;
+            font-weight: 600;
+        }
+        .f2f-history-header {
+            background: #1e293b;
+            color: #ffffff;
+        }
+        .f2f-history-row {
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        html.dark .f2f-team-card,
+        html.dark .f2f-history-card {
+            background: #1e293b !important;
+            border-color: #475569 !important;
+        }
+        html.dark .f2f-center-card {
+            background: #0f172a !important;
+            border-color: #475569 !important;
+        }
+        html.dark .f2f-team-name,
+        html.dark .f2f-main-text,
+        html.dark .f2f-history-team {
+            color: #f8fafc !important;
+        }
+        html.dark .f2f-muted {
+            color: #94a3b8 !important;
+        }
+        html.dark .f2f-separator {
+            color: #64748b !important;
+        }
+        html.dark .f2f-stat-green {
+            background: rgba(6, 78, 59, .38) !important;
+            border-color: #047857 !important;
+        }
+        html.dark .f2f-stat-neutral {
+            background: #111827 !important;
+            border-color: #475569 !important;
+        }
+        html.dark .f2f-stat-blue {
+            background: rgba(30, 58, 138, .35) !important;
+            border-color: #1d4ed8 !important;
+        }
+        html.dark .f2f-stat-label {
+            color: #e2e8f0 !important;
+        }
+        html.dark .f2f-history-header {
+            background: #0f172a !important;
+            color: #ffffff !important;
+            border-bottom: 1px solid #475569;
+        }
+        html.dark .f2f-history-row {
+            border-bottom-color: #334155 !important;
+        }
+
+        /* Fuerza colores correctos aunque Tailwind use prefers-color-scheme */
+        html:not(.dark) #face2face-content .dark\:text-white {
+            color: #0f172a !important;
+        }
+        html:not(.dark) #face2face-content .dark\:text-slate-300 {
+            color: #475569 !important;
+        }
+
+        /* ---------- PÁGINA EQUIPO / PARTIDOS ---------- */
+        .club-fixture-team-current {
+            color: #0f172a;
+            font-weight: 800;
+        }
+        .club-fixture-team-other {
+            color: #475569;
+            font-weight: 600;
+        }
+        .club-fixture-score {
+            color: #0f172a;
+        }
+        .club-fixture-row > .text-slate-500 {
+            color: #64748b !important;
+        }
+
+        html.dark .club-fixture-team-current {
+            color: #f8fafc !important;
+        }
+        html.dark .club-fixture-team-other {
+            color: #cbd5e1 !important;
+        }
+        html.dark .club-fixture-score {
+            color: #f8fafc !important;
+        }
+        html.dark .club-fixture-row > .text-slate-500 {
+            color: #94a3b8 !important;
+        }
+        html.dark .club-fixture-row {
+            border-bottom-color: #334155 !important;
+        }
+
+        /* Neutraliza dark: de Tailwind cuando la web está realmente en modo claro. */
+        html:not(.dark) .club-page-body .dark\:text-slate-200 {
+            color: #475569 !important;
+        }
+        html:not(.dark) .club-page-body .font-bold.dark\:text-slate-200,
+        html:not(.dark) .club-page-body .dark\:text-white {
+            color: #0f172a !important;
+        }
+
+        /* Mejor contraste general en títulos de tarjetas del club. */
+        html:not(.dark) .club-section-title {
+            color: #1e293b !important;
+            background: #f8fafc !important;
+        }
+        html.dark .club-section-title {
+            color: #e2e8f0 !important;
+            background: #172033 !important;
+            border-bottom-color: #334155 !important;
+        }
+
+    
+        /* ---------- GRÁFICO DE EVOLUCIÓN ---------- */
+        .evolution-chart-panel {
+            background: #111827;
+            border: 1px solid #334155;
+        }
+        .evolution-chart-header {
+            background: #0f172a;
+            border-color: #334155;
+        }
+        .evolution-chart-title {
+            color: #f8fafc;
+        }
+        .evolution-chart-select {
+            background: #1e293b;
+            color: #f8fafc;
+            border: 1px solid #475569;
+        }
+        .evolution-chart-select:focus {
+            border-color: #10b981;
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, .18);
+        }
+        .evolution-chart-select option {
+            background: #0f172a;
+            color: #f8fafc;
+        }
+        .evolution-chart-canvas-wrap {
+            background: #1e293b;
+        }
+
+        /* En ambos temas mantenemos el gráfico oscuro para maximizar contraste.
+           El modo de la web solo cambia el resto de la interfaz. */
+        html.dark .evolution-chart-panel {
+            background: #111827;
+            border-color: #334155;
+        }
+        html.dark .evolution-chart-header {
+            background: #0f172a;
+            border-color: #334155;
+        }
+        html.dark .evolution-chart-canvas-wrap {
+            background: #1e293b;
+        }
+
+    
+        /* ---------- CUPOS CHAMPIONS / EUROPA ---------- */
+        html.dark #qualification-champions-input,
+        html.dark #qualification-europa-input {
+            background: #0f172a !important;
+            color: #f8fafc !important;
+            border-color: #475569 !important;
+        }
+
+        html.dark #champions-slot-display {
+            background: rgba(37, 99, 235, .16) !important;
+            border-color: #1d4ed8 !important;
+            color: #93c5fd !important;
+        }
+
+        html.dark #europa-slot-display {
+            background: rgba(234, 88, 12, .14) !important;
+            border-color: #c2410c !important;
+            color: #fdba74 !important;
+        }
+
+    
+        /* ---------- ESTADÍSTICAS DE PORTEROS ---------- */
+        .awards-stat-total-grid-goalkeeper {
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+        }
+
+        @media (max-width: 900px) {
+            .awards-stat-total-grid-goalkeeper {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 560px) {
+            .awards-stat-total-grid-goalkeeper {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        html.dark .awards-stat-table td.font-extrabold.text-emerald-600 {
+            color: #34d399 !important;
+        }
+
+    
+        /* ==========================================================
+           SELECTORES DE COMPETICIÓN / TEMPORADA
+           Claro = blanco. Oscuro = slate oscuro.
+           ========================================================== */
+        .competition-switcher {
+            background: #ffffff;
+            color: #0f172a;
+            border: 1px solid #cbd5e1;
+        }
+
+        .competition-switcher-label {
+            color: #64748b;
+        }
+
+        .competition-switcher-select {
+            background: transparent !important;
+            color: #0f172a !important;
+        }
+
+        .competition-switcher-select option {
+            background: #ffffff;
+            color: #0f172a;
+        }
+
+        .competition-rename-btn {
+            background: #ffffff;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+        }
+
+        .competition-rename-btn:hover {
+            background: #f1f5f9;
+            color: #4f46e5;
+            border-color: #a5b4fc;
+        }
+
+        html.dark .competition-switcher {
+            background: #1e293b !important;
+            color: #f8fafc !important;
+            border-color: #475569 !important;
+        }
+
+        html.dark .competition-switcher-label {
+            color: #94a3b8 !important;
+        }
+
+        html.dark .competition-switcher-select {
+            background: transparent !important;
+            color: #f8fafc !important;
+        }
+
+        html.dark .competition-switcher-select option {
+            background: #0f172a !important;
+            color: #f8fafc !important;
+        }
+
+        html.dark .competition-rename-btn {
+            background: #1e293b !important;
+            color: #e2e8f0 !important;
+            border-color: #475569 !important;
+        }
+
+        html.dark .competition-rename-btn:hover {
+            background: #334155 !important;
+            color: #c4b5fd !important;
+            border-color: #6366f1 !important;
+        }
+
+        /* Evita que el tema del sistema fuerce negro en modo claro. */
+        html:not(.dark) #league-season-select,
+        html:not(.dark) #elimination-edition-select,
+        html:not(.dark) #bracket-size-select {
+            background-color: transparent !important;
+            color: #0f172a !important;
+        }
+
+    
+        /* ==========================================================
+           LIGA 1 / LIGA 2
+           ========================================================== */
+        .domestic-league-switcher,
+        .domestic-results-switcher {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+        }
+
+        .domestic-league-switch-btn,
+        .domestic-result-switch-btn {
+            background: #ffffff;
+            color: #475569;
+            border-right: 1px solid #e2e8f0;
+        }
+
+        .domestic-league-switch-btn:hover,
+        .domestic-result-switch-btn:hover {
+            background: #f8fafc;
+            color: #4f46e5;
+        }
+
+        .domestic-league-switch-btn.active,
+        .domestic-result-switch-btn.active {
+            background: #4f46e5;
+            color: #ffffff;
+        }
+
+        .domestic-league-config-btn {
+            background: #f8fafc;
+            color: #475569;
+        }
+
+        .domestic-league-config-btn:hover {
+            background: #e2e8f0;
+            color: #4f46e5;
+        }
+
+        .domestic-active-badge {
+            display: inline-flex;
+            margin-left: .4rem;
+            padding: .15rem .5rem;
+            border-radius: 999px;
+            vertical-align: middle;
+            font-size: .65rem;
+            line-height: 1rem;
+            font-weight: 900;
+            color: #4338ca;
+            background: #eef2ff;
+            border: 1px solid #c7d2fe;
+        }
+
+        .domestic-manager-card {
+            border: 1px solid #cbd5e1;
+            border-radius: 1rem;
+            background: #f8fafc;
+            padding: 1rem;
+        }
+
+        .domestic-team-choice:hover {
+            border-color: #a5b4fc;
+            background: #eef2ff;
+        }
+
+        .domestic-count-mismatch {
+            border-color: #ef4444 !important;
+            box-shadow: 0 0 0 2px rgba(239, 68, 68, .12);
+        }
+
+        html.dark .domestic-league-switcher,
+        html.dark .domestic-results-switcher {
+            background: #1e293b !important;
+            border-color: #475569 !important;
+        }
+
+        html.dark .domestic-league-switch-btn,
+        html.dark .domestic-result-switch-btn {
+            background: #1e293b !important;
+            color: #cbd5e1 !important;
+            border-color: #475569 !important;
+        }
+
+        html.dark .domestic-league-switch-btn:hover,
+        html.dark .domestic-result-switch-btn:hover {
+            background: #334155 !important;
+            color: #ffffff !important;
+        }
+
+        html.dark .domestic-league-switch-btn.active,
+        html.dark .domestic-result-switch-btn.active {
+            background: #6366f1 !important;
+            color: #ffffff !important;
+        }
+
+        html.dark .domestic-league-config-btn {
+            background: #0f172a !important;
+            color: #cbd5e1 !important;
+        }
+
+        html.dark .domestic-active-badge {
+            color: #c7d2fe !important;
+            background: rgba(79, 70, 229, .20) !important;
+            border-color: #6366f1 !important;
+        }
+
+        html.dark .domestic-manager-card {
+            background: #172033 !important;
+            border-color: #475569 !important;
+        }
+
+        html.dark .domestic-manager-card h4 {
+            color: #f8fafc !important;
+        }
+
+        html.dark .domestic-manager-card p,
+        html.dark .domestic-manager-card label {
+            color: #cbd5e1 !important;
+        }
+
+        html.dark .domestic-team-choice {
+            background: #0f172a !important;
+            border-color: #334155 !important;
+        }
+
+        html.dark .domestic-team-choice span {
+            color: #e2e8f0 !important;
+        }
+
+    
+        /* ---------- ASCENSO / DESCENSO ---------- */
+        html.dark #qualification-footer {
+            background: #172033 !important;
+            border-color: #334155 !important;
+            color: #cbd5e1 !important;
+        }
+
+        html.dark #relegation-legend,
+        html.dark #promotion-legend {
+            color: #e2e8f0 !important;
+        }
+
+    
+        html.dark #qualification-relegation-input {
+            background: #0f172a !important;
+            color: #f8fafc !important;
+            border-color: #7f1d1d !important;
+        }
+        html.dark #relegation-slot-display {
+            background: rgba(127, 29, 29, .20) !important;
+            border-color: #ef4444 !important;
+            color: #fca5a5 !important;
+        }
+        html.dark #promotion-slot-display {
+            background: rgba(20, 83, 45, .20) !important;
+            border-color: #22c55e !important;
+            color: #86efac !important;
+        }
+
+    
+        /* ---------- MÚSICA POR EQUIPO ---------- */
+        .club-music-controls {
+            display: flex;
+            align-items: center;
+            gap: .45rem;
+            min-height: 42px;
+            padding: .38rem .55rem;
+            border: 1px solid #cbd5e1;
+            border-radius: .75rem;
+            background: rgba(255,255,255,.94);
+            box-shadow: 0 1px 2px rgba(15,23,42,.05);
+        }
+        .club-music-controls.hidden {
+            display: none !important;
+        }
+        .club-music-track {
+            max-width: 145px;
+            min-width: 0;
+            font-size: 10px;
+            line-height: 1.15;
+            color: #475569;
+            font-weight: 800;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .club-music-control-btn {
+            width: 31px;
+            height: 31px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: .6rem;
+            background: #0f172a;
+            color: white;
+            transition: .15s ease;
+            flex: 0 0 auto;
+        }
+        .club-music-control-btn:hover {
+            background: #334155;
+            transform: translateY(-1px);
+        }
+        .club-music-volume {
+            width: 78px;
+            accent-color: #4f46e5;
+            cursor: pointer;
+        }
+        .club-music-admin-btn {
+            background: #7c3aed;
+            color: white;
+        }
+        .club-music-admin-btn:hover {
+            background: #6d28d9;
+        }
+        .club-music-editor-note {
+            border: 1px solid #bfdbfe;
+            background: #eff6ff;
+            color: #1e3a8a;
+            border-radius: .8rem;
+            padding: .75rem .9rem;
+            font-size: 11px;
+            line-height: 1.45;
+        }
+        .club-music-file-name {
+            min-height: 38px;
+            display: flex;
+            align-items: center;
+            padding: .5rem .7rem;
+            border: 1px dashed #cbd5e1;
+            border-radius: .65rem;
+            background: #f8fafc;
+            color: #64748b;
+            font-size: 11px;
+            overflow-wrap: anywhere;
+        }
+        html.dark .club-music-controls {
+            background: rgba(15,23,42,.95);
+            border-color: #475569;
+        }
+        html.dark .club-music-track {
+            color: #cbd5e1;
+        }
+        html.dark .club-music-file-name {
+            background: #0f172a;
+            border-color: #475569;
+            color: #cbd5e1;
+        }
+        html.dark .club-music-editor-note {
+            background: rgba(30,58,138,.25);
+            border-color: #1d4ed8;
+            color: #bfdbfe;
+        }
+        @media (max-width: 640px) {
+            .club-music-track { max-width: 100px; }
+            .club-music-volume { width: 66px; }
+        }
+
+            /* ---------- OPTIMIZACIÓN DE LISTAS LARGAS ---------- */
+        #players-list > *,
+        .club-page-body > * {
+            content-visibility: auto;
+            contain-intrinsic-size: auto 88px;
+        }
+
+    
+        /* ---------- FINANZAS DE CLUBES (SOLO ADMIN) ---------- */
+        .finance-summary-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: .8rem;
+        }
+        .finance-summary-card {
+            background: linear-gradient(135deg, #ffffff, #f8fafc);
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            padding: 1rem;
+            box-shadow: 0 6px 18px rgba(15,23,42,.06);
+        }
+        .finance-summary-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            font-weight: 900;
+            color: #64748b;
+        }
+        .finance-summary-value {
+            margin-top: .25rem;
+            font-size: 1.45rem;
+            line-height: 1.2;
+            font-weight: 950;
+            color: #0f172a;
+        }
+        .finance-team-card {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            padding: 1rem;
+            box-shadow: 0 5px 16px rgba(15,23,42,.05);
+        }
+        .finance-balance-positive { color: #059669; }
+        .finance-balance-negative { color: #dc2626; }
+        .finance-transaction-row {
+            display: grid;
+            grid-template-columns: minmax(150px, 1fr) minmax(130px, 1.5fr) 115px 105px;
+            gap: .75rem;
+            align-items: center;
+            padding: .7rem .8rem;
+            border-top: 1px solid #e2e8f0;
+        }
+        .finance-prize-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 150px;
+            gap: .75rem;
+            align-items: center;
+            padding: .65rem 0;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        html.dark .finance-summary-card,
+        html.dark .finance-team-card {
+            background: #0f172a;
+            border-color: #334155;
+        }
+        html.dark .finance-summary-label { color: #94a3b8; }
+        html.dark .finance-summary-value { color: #f8fafc; }
+        html.dark .finance-transaction-row,
+        html.dark .finance-prize-row { border-color: #334155; }
+        @media (max-width: 780px) {
+            .finance-summary-grid { grid-template-columns: 1fr; }
+            .finance-transaction-row {
+                grid-template-columns: 1fr auto;
+            }
+            .finance-transaction-row .finance-tx-description {
+                grid-column: 1 / -1;
+            }
+        }
+
+    
+        html.dark #stats-domestic-league-toggle {
+            background: #0f172a !important;
+            border-color: #475569 !important;
+        }
+        html.dark #stats-domestic-league-toggle button:not(.bg-emerald-600) {
+            color: #cbd5e1 !important;
+        }
+
+    
+        #bracket-container .viewer-locked {
+            cursor: default !important;
+            pointer-events: none !important;
+            opacity: 1 !important;
+        }
+
+        #bracket-container input.viewer-locked,
+        #bracket-container select.viewer-locked {
+            color: inherit !important;
+            -webkit-text-fill-color: currentColor !important;
+        }
+
+    
+        html.dark #team-trophy-modal .bg-white { background-color: #1e293b !important; }
+        html.dark #team-trophy-modal .bg-slate-50 { background-color: #0f172a !important; }
+        html.dark #team-trophy-modal .border-slate-200,
+        html.dark #team-trophy-modal .border-slate-300 { border-color: #475569 !important; }
+        html.dark #team-trophy-modal .text-slate-700,
+        html.dark #team-trophy-modal .text-slate-800,
+        html.dark #team-trophy-modal .text-slate-900 { color: #f8fafc !important; }
+        html.dark #team-trophy-modal input { background-color: #0f172a !important; color: #f8fafc !important; }
+
+    
+        .club-trophy-card-accumulated {
+            align-items: center;
+        }
+        .club-trophy-card-accumulated .club-trophy-season strong {
+            font-size: 12px;
+            letter-spacing: .04em;
+        }
+        .club-trophy-seasons-list {
+            margin-top: .55rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: .32rem;
+            max-width: 100%;
+        }
+        .club-trophy-seasons-list span {
+            font-size: 10px;
+            line-height: 1;
+            font-weight: 800;
+            color: #92400e;
+            background: rgba(251, 191, 36, .14);
+            border: 1px solid rgba(245, 158, 11, .28);
+            border-radius: 999px;
+            padding: .3rem .45rem;
+            white-space: nowrap;
+        }
+        html.dark .club-trophy-seasons-list span {
+            color: #fcd34d;
+            background: rgba(245, 158, 11, .10);
+            border-color: rgba(245, 158, 11, .28);
+        }
+
+    
+        @media (max-width: 720px) {
+            #face2face-content .f2f-history-row {
+                grid-template-columns: 1fr auto 1fr !important;
+            }
+            #face2face-content .f2f-history-row > :first-child {
+                grid-column: 1 / -1;
+                margin-bottom: .15rem;
+            }
+        }
+
+    
+        html.dark #transfer-editor > div > div:last-child > .md\:col-span-2.bg-white {
+            background: #0f172a !important;
+            border-color: #334155 !important;
+        }
+        html.dark #transfer-player-filter-count {
+            color: #34d399 !important;
+        }
+
+    
+        #matchday-select {
+            min-width: 118px !important;
+            width: auto !important;
+        }
+        #matchday-select:disabled {
+            opacity: .7;
+            cursor: default;
+        }
+
+    
+        #matchday-select,
+        #matchday-select option {
+            color: #0f172a !important;
+            background-color: #f8fafc !important;
+            -webkit-text-fill-color: #0f172a !important;
+        }
+        html.dark #matchday-select,
+        html.dark #matchday-select option {
+            color: #e2e8f0 !important;
+            background-color: #1e293b !important;
+            -webkit-text-fill-color: #e2e8f0 !important;
+        }
+
+    
+        #btn-save-bracket.ring-4 {
+            box-shadow: 0 0 0 4px rgba(167, 243, 208, .72);
+        }
+        html.dark #btn-save-bracket.ring-4 {
+            box-shadow: 0 0 0 4px rgba(16, 185, 129, .22);
+        }
+
+    
+        html.dark #refresh-rosters-previous-btn:not(:disabled) {
+            background: #0891b2 !important;
+            color: #ffffff !important;
+        }
+        html.dark #refresh-rosters-previous-btn:not(:disabled):hover {
+            background: #0e7490 !important;
+        }
+
+    
+        #lineup-modal option[value][selected] {
+            font-weight: 600;
+        }
+
+
+
+
+/* ===========================================================================
+   LIGA PYA / MATCHDAY — REDISEÑO VISUAL 2026
+   Capa de presentación. No altera el comportamiento JavaScript ni los datos.
+   =========================================================================== */
+:root {
+    --pya-ink: #10252a;
+    --pya-dark: #071a20;
+    --pya-deep: #0b2328;
+    --pya-surface: #ffffff;
+    --pya-page: #edf2ef;
+    --pya-soft: #f4f7f4;
+    --pya-line: #dbe5df;
+    --pya-muted: #647879;
+    --pya-accent: #c9f354;
+    --pya-accent-strong: #9ad526;
+    --pya-green: #117b56;
+    --pya-shadow: 0 18px 48px rgba(7, 32, 30, .065);
+    --pya-title: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+    --pya-font: 'Manrope', 'Inter', sans-serif;
+}
+html.dark {
+    --pya-ink: #effaf5;
+    --pya-page: #071419;
+    --pya-surface: #12252b;
+    --pya-soft: #182d33;
+    --pya-line: #29434a;
+    --pya-muted: #a0b7b4;
+    --pya-shadow: 0 18px 48px rgba(0, 0, 0, .22);
+}
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
+body {
+    font-family: var(--pya-font) !important;
+    background: var(--pya-page) !important;
+    color: var(--pya-ink);
+    -webkit-font-smoothing: antialiased;
+}
+body button, body select, body input, body textarea { font-family: inherit; }
+button, select, input[type='checkbox'], input[type='radio'] { accent-color: #79b812; }
+button:not(:disabled) { cursor: pointer; }
+button:focus-visible, a:focus-visible, select:focus-visible,
+input:focus-visible, textarea:focus-visible {
+    outline: 3px solid rgba(169, 230, 46, .72) !important;
+    outline-offset: 2px;
+}
+::selection { background: #bee84c; color: #112b20; }
+
+/* TOPBAR / BRANDING */
+body > header {
+    position: relative;
+    isolation: isolate;
+    z-index: 30;
+    flex: 0 0 auto;
+    background: #071a20 !important;
+    color: #f7fff9 !important;
+    border-bottom: 1px solid rgba(194, 247, 107, .18);
+    box-shadow: 0 12px 40px rgba(4, 26, 26, .20) !important;
+    overflow: visible;
+}
+body > header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse 350px 160px at 89% -70%, rgba(201, 243, 84, .19), transparent 90%),
+        radial-gradient(ellipse 240px 180px at 12% 150%, rgba(30, 154, 115, .17), transparent 85%),
+        repeating-linear-gradient(110deg, transparent 0 60px, rgba(255, 255, 255, .014) 60px 61px);
+}
+body > header::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 3px;
+    pointer-events: none;
+    background: linear-gradient(90deg, #aee637 0, #d1fa64 34%, #2d9975 72%, transparent 100%);
+}
+body > header > div.max-w-6xl {
+    max-width: 1480px !important;
+    padding: 15px 30px 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 13px !important;
+}
+body > header > div > div:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    align-items: center;
+    min-width: 0;
+}
+body > header h1 {
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 13px;
+    margin: 0 auto 0 0;
+    color: white;
+    text-transform: uppercase;
+    font-family: var(--pya-title) !important;
+    font-style: italic;
+    font-size: clamp(29px, 2.8vw, 38px) !important;
+    line-height: 1;
+    letter-spacing: .025em;
+    font-weight: 800 !important;
+}
+body > header h1 > span:first-child {
+    width: 46px !important;
+    height: 46px !important;
+    min-width: 46px;
+    border-radius: 12px;
+    transform: skewX(-5deg);
+    background: linear-gradient(145deg, #dbff86, #a8db39);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 5px 22px rgba(181, 255, 72, .20);
+}
+body > header h1 #tournament-logo-fallback {
+    color: #13322a !important;
+    font-size: 23px;
+}
+body > header h1 #tournament-logo-img { width: 38px !important; height: 38px !important; }
+body > header h1 > span:last-child { display: flex; flex-direction: column; gap: 4px; }
+body > header h1 > span:last-child::before {
+    content: 'FOOTBALL COMPETITION HUB  /  EST. PYA';
+    color: #a5bcba;
+    font-family: var(--pya-font);
+    font-size: 9px;
+    font-style: normal;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: .22em;
+}
+body > header button:not([id^="tab-btn-"]) {
+    height: 37px;
+    min-height: 37px;
+    min-width: 37px;
+    margin-left: 0 !important;
+    border-radius: 9px !important;
+    border: 1px solid rgba(197, 246, 218, .19) !important;
+    background: rgba(255, 255, 255, .07) !important;
+    color: #f1fff7 !important;
+    box-shadow: none !important;
+    transition: background .2s, border-color .2s, transform .2s;
+}
+body > header button:not([id^="tab-btn-"]):hover {
+    background: rgba(201, 243, 84, .16) !important;
+    border-color: rgba(201, 243, 84, .55) !important;
+    transform: translateY(-1px);
+}
+body > header #admin-auth-btn { padding: 0 13px; }
+body > header #admin-auth-btn .fa-lock,
+body > header #admin-auth-btn .fa-unlock { color: var(--pya-accent); }
+body > header #restore-recovered-btn { border-color: rgba(251,191,36,.45) !important; }
+body > header nav {
+    max-width: 100% !important;
+    width: 100%;
+    min-height: 48px;
+    display: flex;
+    gap: 5px;
+    align-items: stretch;
+    padding: 0 2px !important;
+    background: transparent !important;
+    border-radius: 0 !important;
+    box-shadow: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(189, 240, 104, .35) transparent;
+}
+body > header nav button[id^="tab-btn-"] {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 43px;
+    flex: 0 0 auto;
+    padding: 11px 15px 12px !important;
+    border: 0 !important;
+    border-radius: 8px 8px 0 0 !important;
+    background: transparent !important;
+    color: #a8bfbd !important;
+    font-size: 11px !important;
+    text-transform: uppercase;
+    letter-spacing: .045em;
+    font-weight: 800 !important;
+    box-shadow: none !important;
+    transition: color .15s, background-color .15s;
+}
+body > header nav button[id^="tab-btn-"] i { font-size: 13px; margin-right: 0 !important; }
+body > header nav button[id^="tab-btn-"]:hover { color: white !important; background: rgba(255,255,255,.07) !important; }
+body > header nav button[id^="tab-btn-"].bg-white {
+    background: rgba(201, 243, 84, .12) !important;
+    color: #d7ff7a !important;
+}
+body > header nav button[id^="tab-btn-"].bg-white::after {
+    content: '';
+    position: absolute;
+    height: 3px;
+    background: #c9f354;
+    bottom: 0; left: 10px; right: 10px;
+    border-radius: 6px 6px 0 0;
+}
+
+/* PAGE / MATCH CENTRE BANNER */
+body > main {
+    background: transparent !important;
+    position: relative;
+    scrollbar-color: #b6c9c1 transparent;
+    padding: 25px 28px 80px !important;
+}
+body > main > div.max-w-6xl { max-width: 1420px !important; }
+.match-centre-hero {
+    overflow: hidden;
+    isolation: isolate;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    min-height: 139px;
+    padding: 24px 34px;
+    margin-bottom: 23px;
+    border-radius: 16px;
+    color: white;
+    background: linear-gradient(111deg, #102e32 0%, #0b252a 52%, #0a3830 100%);
+    box-shadow: 0 14px 38px rgba(9, 38, 35, .14);
+}
+.match-centre-hero::before {
+    content: '';
+    z-index: -1;
+    position: absolute;
+    width: 420px; height: 420px;
+    right: 7%; top: -166px;
+    transform: rotate(-24deg);
+    border: 1px solid rgba(189, 253, 149, .18);
+    border-radius: 50%;
+    box-shadow: 0 0 0 36px rgba(225, 255, 198, .025), 0 0 0 93px rgba(225, 255, 198, .025), 0 0 0 172px rgba(225, 255, 198, .017);
+}
+.match-centre-hero::after {
+    content: '';
+    z-index: -1;
+    position: absolute;
+    inset: 0;
+    opacity: .32;
+    background: repeating-linear-gradient(90deg, transparent 0 112px, rgba(231,255,223,.07) 112px 113px);
+    pointer-events: none;
+}
+.match-centre-hero .hero-content { position: relative; z-index: 1; }
+.match-centre-hero .hero-eyebrow {
+    display: flex; align-items: center; gap: 9px;
+    margin-bottom: 8px;
+    color: #c9f354;
+    font-size: 10px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: .20em;
+}
+.match-centre-hero .hero-eyebrow::before {
+    content: ''; width: 19px; height: 3px; border-radius: 5px; background: #c9f354;
+}
+.match-centre-hero h2 {
+    font-family: var(--pya-title);
+    font-size: clamp(28px, 3.2vw, 44px);
+    line-height: .97; letter-spacing: .025em;
+    font-style: italic; font-weight: 800; text-transform: uppercase;
+    margin: 0 0 8px;
+}
+.match-centre-hero h2 span { color: #c9f354; }
+.match-centre-hero p { margin: 0; color: #b7ccc7; font-size: 12px; font-weight: 550; }
+.match-centre-hero .hero-tag {
+    display: inline-flex; align-items: center; gap: 10px;
+    background: rgba(5, 22, 24, .58);
+    border: 1px solid rgba(201, 243, 84, .27);
+    border-radius: 999px;
+    padding: 10px 14px;
+    color: #e8ffe1;
+    text-transform: uppercase;
+    font-size: 10px; font-weight: 800;
+    letter-spacing: .12em;
+    white-space: nowrap;
+}
+.match-centre-hero .hero-tag i { font-size: 11px; color: #c9f354; }
+
+/* PANELS / SECTION HEADINGS */
+.tab-content { animation: pyaSectionIn .28s ease-out; }
+@keyframes pyaSectionIn { from { opacity: .82; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+body .glass-panel {
+    background: var(--pya-surface);
+    color: var(--pya-ink);
+    border: 1px solid var(--pya-line);
+    border-radius: 16px !important;
+    box-shadow: var(--pya-shadow);
+}
+html:not(.dark) .glass-panel > .bg-slate-50,
+html:not(.dark) .glass-panel > .bg-slate-100,
+html:not(.dark) .glass-panel > .border-b.bg-slate-50 {
+    background: #f8faf8 !important;
+    border-color: var(--pya-line) !important;
+}
+.tab-content h2, .modal-overlay h3, .modal-overlay h2,
+#admin-login-card h2 {
+    font-family: var(--pya-title) !important;
+    text-transform: uppercase;
+    font-weight: 800 !important;
+    font-style: italic;
+    letter-spacing: .012em;
+    line-height: 1.08;
+}
+.tab-content h2 { font-size: clamp(25px, 2.1vw, 32px) !important; color: var(--pya-ink) !important; }
+.tab-content h3 { letter-spacing: -.015em; }
+.tab-content > .glass-panel > div:first-child:has(h2),
+#tab-posiciones .glass-panel > div:first-child:has(h2) {
+    border-bottom: 1px solid var(--pya-line);
+}
+.tab-content h2 + p { color: var(--pya-muted) !important; max-width: 570px; line-height: 1.65; }
+.domestic-active-badge {
+    vertical-align: middle;
+    font-family: var(--pya-font);
+    font-size: 10px !important;
+    font-style: normal;
+    font-weight: 800;
+    letter-spacing: .06em;
+    color: #1b4934 !important;
+    background: #e5f6d3 !important;
+    border: 1px solid #b7e08d !important;
+    border-radius: 5px !important;
+    padding: 5px 8px !important;
+    margin-left: 6px;
+}
+
+/* COMPETITION SELECTORS */
+.competition-switcher, html:not(.dark) .competition-switcher {
+    background: white !important;
+    border: 1px solid #d6e4dc !important;
+    border-radius: 9px !important;
+    box-shadow: none !important;
+}
+.competition-switcher-label { color: #6b8078 !important; font-weight: 800 !important; }
+.competition-switcher-select { color: #173832 !important; }
+.competition-rename-btn,
+.domestic-league-switcher, .domestic-results-switcher {
+    box-shadow: none !important;
+    border-radius: 9px !important;
+    border: 1px solid var(--pya-line) !important;
+    overflow: hidden;
+}
+.domestic-league-switch-btn.active, .domestic-result-switch-btn.active {
+    background: #163e32 !important;
+    color: #d6fa77 !important;
+}
+.domestic-league-switch-btn, .domestic-result-switch-btn { font-weight: 800 !important; }
+html:not(.dark) .domestic-league-switch-btn:not(.active),
+html:not(.dark) .domestic-result-switch-btn:not(.active) { color: #3c5c53 !important; }
+html:not(.dark) .domestic-league-switch-btn:hover,
+html:not(.dark) .domestic-result-switch-btn:hover { background: #ecf4e8 !important; }
+body .background-btn {
+    background: #eaf2e8;
+    color: #274e3b;
+    border: 1px solid #d2e2d5;
+}
+body .background-btn:hover { background: #d9ead5; }
+
+/* CONTROLS — retaining JS classes and event handlers */
+.tab-content button:not([class*='rounded-full']):not(.club-subtab-btn):not(.domestic-league-switch-btn):not(.domestic-result-switch-btn):not(.bracket-input),
+.modal-overlay button:not(.club-music-control-btn), #admin-login-card button {
+    border-radius: 8px;
+}
+.tab-content button[class*='bg-emerald-600'],
+.tab-content button[class*='bg-indigo-600'],
+.tab-content button[class*='bg-sky-600'],
+.modal-overlay button[class*='bg-emerald-600'],
+#admin-login-card button[class*='bg-emerald-600'] {
+    background: #175b45 !important;
+    color: #f4fff6 !important;
+    border-color: transparent !important;
+    box-shadow: 0 3px 0 #0d3c2f !important;
+}
+.tab-content button[class*='bg-emerald-600']:not(:disabled):hover,
+.tab-content button[class*='bg-indigo-600']:not(:disabled):hover,
+.tab-content button[class*='bg-sky-600']:not(:disabled):hover,
+.modal-overlay button[class*='bg-emerald-600']:not(:disabled):hover { background: #20785a !important; }
+.tab-content button[class*='bg-slate-800'], .tab-content button[class*='bg-slate-900'] {
+    background: #142b30 !important;
+    color: #f4fff8 !important;
+}
+.tab-content button[class*='bg-slate-200'],
+.tab-content button[class*='bg-slate-100'] {
+    border: 1px solid #d5e2d9;
+}
+.tab-content button:not(:disabled):hover, .modal-overlay button:not(:disabled):hover { filter: brightness(1.015); }
+.tab-content input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.tab-content textarea, .tab-content select,
+.modal-overlay input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.modal-overlay textarea, .modal-overlay select,
+#admin-login-card input {
+    border-radius: 8px;
+    transition: border-color .15s, box-shadow .15s;
+}
+html:not(.dark) .tab-content input:focus,
+html:not(.dark) .tab-content select:focus,
+html:not(.dark) .tab-content textarea:focus { border-color: #6daf34 !important; }
+
+/* STANDINGS — SPORTS TABLE WITH SCORE EMPHASIS */
+#tab-posiciones table { font-variant-numeric: tabular-nums; }
+#tab-posiciones table thead, #tab-posiciones table thead tr {
+    background: #112d32 !important;
+    color: #f7fff8 !important;
+}
+#tab-posiciones table thead th {
+    color: #ccdad4 !important;
+    border-color: rgba(255,255,255,.10);
+    font-size: 10px !important;
+    font-weight: 850 !important;
+    text-transform: uppercase;
+    letter-spacing: .10em;
+    padding-top: 15px; padding-bottom: 15px;
+}
+#tab-posiciones table thead th:last-child { color: #c9f354 !important; }
+#standings-body tr {
+    transition: background-color .15s;
+    border-bottom: 1px solid var(--pya-line);
+}
+#standings-body tr:hover { background: rgba(201,243,84,.12) !important; }
+#standings-body td {
+    padding-top: 14px;
+    padding-bottom: 14px;
+    color: var(--pya-ink);
+    font-size: 13px;
+}
+#standings-body td:first-child {
+    font-weight: 850;
+    color: var(--pya-muted);
+    font-variant-numeric: tabular-nums;
+}
+#standings-body td:last-child {
+    font-size: 16px;
+    font-weight: 900;
+    color: #1a754a !important;
+    font-variant-numeric: tabular-nums;
+}
+#standings-body .rank-champions { border-left-color: #368af0 !important; }
+#standings-body .rank-europa { border-left-color: #f1aa38 !important; }
+#standings-body .rank-relegation { border-left-color: #ed6c67 !important; }
+#standings-body .rank-promotion { border-left-color: #31b981 !important; }
+#qualification-footer { border-top: 1px solid var(--pya-line) !important; }
+html:not(.dark) #qualification-footer { background: #f5f9f5 !important; }
+#qualification-footer > span:first-child {
+    font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: .10em;
+    color: #405b52;
+}
+
+/* RESULTADOS / LIVE-SCORE-LIKE MATCH CARDS */
+#matches-container { align-items: stretch; }
+#matches-container > div {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--pya-line) !important;
+    border-radius: 13px !important;
+    background: var(--pya-surface) !important;
+    box-shadow: 0 8px 20px rgba(13,50,43,.05) !important;
+    min-height: 143px;
+    gap: 10px;
+}
+#matches-container > div::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: linear-gradient(#c9f354, #269a66);
+}
+#matches-container .team-logo-lg {
+    width: 48px; height: 48px;
+    background: white;
+    border: 1px solid #dfe9e4;
+    box-shadow: 0 3px 12px rgba(7,42,33,.07);
+    border-radius: 11px !important;
+    padding: 4px;
+}
+#matches-container .score-input {
+    background: #102e33 !important;
+    color: #f6ffeb !important;
+    border: 1px solid #254e49 !important;
+    border-radius: 8px !important;
+    font-family: var(--pya-title) !important;
+    font-size: 30px !important;
+    font-weight: 800 !important;
+    line-height: 1;
+    box-shadow: 0 3px 0 rgba(0,0,0,.12);
+}
+#matches-container .score-input:focus {
+    background: #1c403f !important;
+    border-color: #c9f354 !important;
+}
+#matches-container button { letter-spacing: .035em; font-weight: 800; }
+#resting-team-container:not(:empty) { border-radius: 10px; }
+
+/* COMMON DASHBOARD ELEMENTS / MODALS / KNOCKOUT */
+.tab-content .bg-white.rounded-xl,
+.tab-content .bg-white.rounded-lg,
+.tab-content .shadow-sm.bg-white,
+.award-card, .f2f-team-card, .f2f-history-card,
+.finance-summary-card, .finance-team-card {
+    border-color: var(--pya-line);
+    border-radius: 12px;
+    box-shadow: 0 6px 22px rgba(12, 45, 39, .045);
+}
+html:not(.dark) .tab-content .bg-emerald-600.text-white.p-3,
+html:not(.dark) .tab-content .bg-emerald-600.text-white.p-4,
+html:not(.dark) .tab-content .bg-emerald-600.text-white.p-5 {
+    background: #153c38 !important;
+    color: #eaffe5 !important;
+}
+.bracket-surface { border-radius: 14px; }
+html:not(.dark) .bracket-surface {
+    background: #eff5f0 !important;
+    border-color: #d8e6dc !important;
+}
+#bracket-container .bracket-match {
+    border-radius: 10px;
+    border-color: #d4e3d9;
+    box-shadow: 0 7px 24px rgba(7,37,30,.07);
+}
+#bracket-container .bracket-team.winner { background: #edf6df !important; }
+#bracket-container .bracket-score-total { font-weight: 850; }
+.awards-toolbar { background: linear-gradient(130deg, #ecf4ee, #f8fbf7); border-color: #d8e7d9; }
+.award-card-header {
+    background: #112f33 !important;
+    color: #f5fff4;
+    font-family: var(--pya-title);
+    font-weight: 800; font-size: 17px; letter-spacing: .04em;
+}
+.award-trophy-zone { background: #f4f8f1; }
+.f2f-center-card { background: #eef5ef; border-color: var(--pya-line); }
+.club-page-shell { border-radius: 15px; overflow: hidden; }
+.club-page-hero { background-color: #102e32; }
+.club-subtab-btn.active { color: #dbfa95 !important; border-bottom-color: #baf15b !important; }
+.club-section-card, .club-player-card { border-radius: 10px; }
+.club-section-title { font-family: var(--pya-title); letter-spacing: .035em; text-transform: uppercase; font-size: 18px; }
+.club-metric { border-radius: 8px; }
+.club-metric-value { font-family: var(--pya-title); font-size: clamp(22px, 3vw, 30px); }
+.modal-overlay { background: rgba(3, 17, 20, .81); backdrop-filter: blur(8px); }
+.modal-overlay > div, #admin-login-card {
+    border-radius: 16px !important;
+    box-shadow: 0 28px 85px rgba(0,0,0,.27) !important;
+}
+#admin-login-card { border: 1px solid #cdded5; }
+#toast-container { z-index: 200; }
+.toast { background: #123b30 !important; border-left: 4px solid #c9f354; border-radius: 10px; color: white; }
+
+/* DARK MODE: SAME BRAND IDENTITY, NOT A SECOND DESIGN */
+html.dark body { background: #071419 !important; color: #edf7f2 !important; }
+html.dark .glass-panel { background: #11242a !important; border-color: #29444a !important; }
+html.dark .tab-content h2 { color: #e9fff1 !important; }
+html.dark .tab-content h2 + p { color: #a3b8b6 !important; }
+html.dark .glass-panel > .bg-slate-50,
+html.dark .glass-panel > .bg-slate-100 { background: #172d31 !important; border-color: #30494a !important; }
+html.dark #standings-body td { color: #eaf8f2; }
+html.dark #standings-body td:first-child { color: #9fb5b1; }
+html.dark #standings-body td:last-child { color: #c7f77b !important; }
+html.dark #qualification-footer { background: #142c30 !important; color: #d3e7df !important; }
+html.dark #qualification-footer > span:first-child { color: #d3e7df; }
+html.dark .domestic-active-badge { background: #2b4e35 !important; color: #d5f797 !important; border-color: #477744 !important; }
+html.dark .competition-switcher,
+html.dark .competition-rename-btn { background: #193438 !important; border-color: #42605c !important; }
+html.dark .competition-switcher-label { color: #b0c6bc !important; }
+html.dark .competition-switcher-select { color: #f1fff3 !important; }
+html.dark .domestic-league-switch-btn.active,
+html.dark .domestic-result-switch-btn.active { background: #b4e958 !important; color: #123020 !important; }
+html.dark .background-btn { background: #27423f !important; color: #f0faee !important; border-color: #40605a !important; }
+html.dark #matches-container > div { background: #162e33 !important; border-color: #29474b !important; }
+html.dark #matches-container .score-input { background: #071b20 !important; border-color: #335751 !important; }
+html.dark #bracket-container .bracket-team.winner { background: #1b3b32 !important; }
+html.dark .awards-toolbar { background: linear-gradient(130deg,#173336,#1f3038); border-color: #36534e; }
+html.dark .award-trophy-zone { background: #183136; }
+html.dark .f2f-center-card { background: #172f35; }
+html.dark .tab-content .bg-white.rounded-xl,
+html.dark .tab-content .bg-white.rounded-lg,
+html.dark .tab-content .shadow-sm.bg-white { border-color: #365350 !important; }
+
+/* RESPONSIVE BEHAVIOR */
+@media (max-width: 1190px) {
+    body > header > div.max-w-6xl { padding: 12px 20px 0 !important; }
+    body > header nav button[id^="tab-btn-"] { padding-left: 11px !important; padding-right: 11px !important; }
+    body > main { padding: 20px 20px 65px !important; }
+}
+@media (max-width: 767px) {
+    body > header > div.max-w-6xl { gap: 8px !important; padding: 12px 13px 0 !important; }
+    body > header > div > div:first-child { column-gap: 6px !important; }
+    body > header h1 { font-size: 24px !important; gap: 9px; }
+    body > header h1 > span:first-child { width: 41px !important; height: 41px !important; min-width: 41px; }
+    body > header h1 > span:last-child::before { font-size: 8px; letter-spacing: .1em; }
+    body > header nav { min-height: 43px; }
+    body > header nav button[id^="tab-btn-"] { font-size: 10px !important; min-height: 41px; }
+    body > main { padding: 14px 10px 58px !important; }
+    .match-centre-hero { min-height: 116px; padding: 18px 18px; margin-bottom: 12px; border-radius: 12px; }
+    .match-centre-hero h2 { font-size: 30px; }
+    .match-centre-hero .hero-tag { display: none; }
+    .match-centre-hero p { font-size: 10px; }
+    body .glass-panel { border-radius: 12px !important; }
+    #tab-posiciones table th { padding-left: 8px !important; padding-right: 8px !important; }
+    #standings-body td { padding-left: 7px !important; padding-right: 7px !important; font-size: 11px; }
+    #standings-body td:last-child { font-size: 14px; }
+    #matches-container > div { padding: 12px 9px !important; gap: 2px; }
+    #matches-container .team-logo-lg { width: 39px; height: 39px; }
+    #matches-container .score-input { width: 36px !important; height: 43px !important; font-size: 25px !important; }
+    #qualification-footer { gap: 10px !important; }
+}
+@media (max-width: 390px) {
+    body > header h1 { font-size: 23px !important; }
+    body > header h1 > span:last-child::before { max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .match-centre-hero h2 { font-size: 27px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .tab-content { animation: none !important; }
+    body > header button, body button { transition-duration: 0s !important; }
+}
+
