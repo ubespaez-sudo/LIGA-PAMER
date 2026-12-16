@@ -11700,6 +11700,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             });
 
             document.querySelectorAll('[onclick], [onchange], [oninput]').forEach(el => {
+                if (el.hasAttribute('data-admin-only')) return;
                 const code = [el.getAttribute('onclick'), el.getAttribute('onchange'), el.getAttribute('oninput')].filter(Boolean).join(' ');
                 if (!handlerIsAdminOnly(code)) return;
 
