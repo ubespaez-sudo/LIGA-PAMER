@@ -75,19 +75,135 @@ export async function readLeagueData(client = sharedClient) {
     return data.data;
 }
 
-export async function saveLeagueData(client, state) {
+const MISSING = Symbol('missing');
+
+function cloneValue(value) {
+    if (Array.isArray(value)) return value.map(cloneValue);
+    if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cloneValue(item)]));
+    }
+    return value;
+}
+
+function valuesEqual(left, right) {
+    if (left === right) return true;
+    if (left === MISSING || right === MISSING) return false;
+    if (Array.isArray(left) || Array.isArray(right)) {
+        return Array.isArray(left)
+            && Array.isArray(right)
+            && left.length === right.length
+            && left.every((item, index) => valuesEqual(item, right[index]));
+    }
+    if (isPlainObject(left) || isPlainObject(right)) {
+        if (!isPlainObject(left) || !isPlainObject(right)) return false;
+        const leftKeys = Object.keys(left);
+        const rightKeys = Object.keys(right);
+        return leftKeys.length === rightKeys.length
+            && leftKeys.every(key =>
+                Object.prototype.hasOwnProperty.call(right, key)
+                && valuesEqual(left[key], right[key])
+            );
+    }
+    return false;
+}
+
+function isPlainObject(value) {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function getIdentifiedItems(items) {
+    const identified = new Map();
+    for (const item of items) {
+        if (!item || typeof item.id !== 'string' || !item.id || identified.has(item.id)) return null;
+        identified.set(item.id, item);
+    }
+    return identified;
+}
+
+function mergeIdentifiedArrays(base, local, server) {
+    const baseItems = getIdentifiedItems(base);
+    const localItems = getIdentifiedItems(local);
+    const serverItems = getIdentifiedItems(server);
+    if (!baseItems || !localItems || !serverItems) return cloneValue(local);
+
+    const mergedItems = new Map();
+    const ids = new Set([...serverItems.keys(), ...localItems.keys(), ...baseItems.keys()]);
+    for (const id of ids) {
+        const merged = mergeLocalChanges(
+            baseItems.has(id) ? baseItems.get(id) : MISSING,
+            localItems.has(id) ? localItems.get(id) : MISSING,
+            serverItems.has(id) ? serverItems.get(id) : MISSING
+        );
+        if (merged !== MISSING) mergedItems.set(id, merged);
+    }
+
+    const orderedIds = [...serverItems.keys(), ...localItems.keys()];
+    const seen = new Set();
+    return orderedIds
+        .filter(id => {
+            if (seen.has(id) || !mergedItems.has(id)) return false;
+            seen.add(id);
+            return true;
+        })
+        .map(id => mergedItems.get(id));
+}
+
+function mergeLocalChanges(base, local, server) {
+    if (valuesEqual(base, local)) return server === MISSING ? MISSING : cloneValue(server);
+    if (local === MISSING) return MISSING;
+    if (server === MISSING) return cloneValue(local);
+
+    if (Array.isArray(base) && Array.isArray(local) && Array.isArray(server)) {
+        return mergeIdentifiedArrays(base, local, server);
+    }
+
+    if (isPlainObject(local) && (base === MISSING || isPlainObject(base)) && isPlainObject(server)) {
+        const merged = cloneValue(server);
+        const keys = new Set([
+            ...Object.keys(base === MISSING ? {} : base),
+            ...Object.keys(local)
+        ]);
+        for (const key of keys) {
+            const baseValue = base !== MISSING && Object.prototype.hasOwnProperty.call(base, key)
+                ? base[key]
+                : MISSING;
+            const localValue = Object.prototype.hasOwnProperty.call(local, key) ? local[key] : MISSING;
+            if (valuesEqual(baseValue, localValue)) continue;
+
+            const serverValue = Object.prototype.hasOwnProperty.call(server, key) ? server[key] : MISSING;
+            const mergedValue = mergeLocalChanges(baseValue, localValue, serverValue);
+            if (mergedValue === MISSING) delete merged[key];
+            else merged[key] = mergedValue;
+        }
+        return merged;
+    }
+
+    return cloneValue(local);
+}
+
+export function mergeLeagueDataStates(base, local, server) {
+    return mergeLocalChanges(base, local, server);
+}
+
+export async function saveLeagueData(client, state, baseState = null) {
     if (!client) throw new Error('Supabase no está configurado.');
     if (!state) throw new Error('No hay datos para guardar.');
+
+    const currentState = await readLeagueData(client);
+    const mergedState = currentState && baseState
+        ? mergeLocalChanges(baseState, state, currentState)
+        : cloneValue(state);
 
     const { error } = await client
         .from(TABLE_NAME)
         .upsert({
             id: RECORD_ID,
-            version: state.version || 2,
-            data: state,
+            version: mergedState.version || 2,
+            data: mergedState,
             updated_at: new Date().toISOString()
         });
     if (error) throw error;
+    return mergedState;
 }
 
 export function subscribeLeagueData(client, onData, onError) {

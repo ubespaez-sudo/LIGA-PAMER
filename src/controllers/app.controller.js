@@ -1,4 +1,4 @@
-import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthStateChanged, readLeagueData, saveLeagueData, subscribeLeagueData, getStorage, storageRef, uploadBytes, getDownloadURL, deleteObject, migrateLocalDataToSupabase as migrateSupabasePayload } from "../services/supabase.service.js";
+import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthStateChanged, readLeagueData, saveLeagueData, subscribeLeagueData, getStorage, storageRef, uploadBytes, getDownloadURL, deleteObject, mergeLeagueDataStates, migrateLocalDataToSupabase as migrateSupabasePayload } from "../services/supabase.service.js";
         import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "../config/supabase.config.js";
         const supabaseConfig = { url: SUPABASE_URL, publishableKey: SUPABASE_PUBLISHABLE_KEY };
         function isAuthenticatedUser(userId) {
@@ -68,11 +68,15 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         let currentUser = null;
         let storage;
         let isAdmin = false;
+        let isApplyingRemoteState = false;
         let lastCloudSnapshot = null;
         let lastCloudSnapshotSignature = '';
+        let lastCloudMergeBaseline = null;
+        let cloudDataNeedsRestore = false;
         let supabaseWriteQueue = Promise.resolve();
         const queuedCloudWritePromises = new Map();
         const recentLocalWriteSignatures = new Map();
+        let autoSaveResultsTimer = null;
         let adminGuardsInstalled = false;
 
         const loadingScreen = document.getElementById('loading-screen');
@@ -6016,6 +6020,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         };
 
         window.autoSaveBracket = async function(options = {}) {
+            if (isApplyingRemoteState) return true;
             if(!appState.bracket) return;
 
             const {
@@ -6112,6 +6117,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
 
         window.saveBracket = async function() {
+            if (isApplyingRemoteState) return;
             if (!adminActionAllowed()) return;
 
             const competitionName = appState?.bracketEditions?.find(edition => edition.id === appState.activeBracketId)?.name
@@ -8758,6 +8764,10 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         }
 
         window.saveResults = async function() {
+            if (isApplyingRemoteState) return;
+            clearTimeout(autoSaveResultsTimer);
+            autoSaveResultsTimer = null;
+
             const competition = getActiveResultsCompetition();
             if (!competition) return;
 
@@ -9030,8 +9040,13 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         }
 
         async function saveToSupabase() {
+            if (isApplyingRemoteState) return true;
             if (!isAdmin || !isAuthenticatedUser(currentUser?.id)) {
                 showToast("Modo espectador: solo el administrador puede guardar cambios.");
+                return false;
+            }
+            if (!lastCloudMergeBaseline) {
+                showToast('Aún no hay una copia válida de Supabase para fusionar. Espera la sincronización o pulsa "Restaurar liga".');
                 return false;
             }
 
@@ -9074,10 +9089,24 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 }
 
                 try {
-                    await saveLeagueData(supabase, frozenState);
-                    lastCloudSnapshot = frozenState;
-                    lastCloudSnapshotSignature = signature;
-                    safeSetLocalStorage(CLOUD_CACHE_KEY, signature || JSON.stringify(frozenState));
+                    const mergedState = await saveLeagueData(supabase, frozenState, lastCloudMergeBaseline);
+                    const mergedSignature = getCloudStateSignature(mergedState);
+                    if (mergedSignature !== signature && rootState) {
+                        const reconciledState = mergeLeagueDataStates(frozenState, rootState, mergedState);
+                        applyRemoteState(() => {
+                            const previousLeagueId = appState?.id;
+                            rootState = normalizeRootState(reconciledState);
+                            activateLeague(rootState.activeLeagueId, previousLeagueId !== rootState.activeLeagueId);
+                            renderAll();
+                            applyAdminUiRestrictions();
+                        });
+                    }
+                    lastCloudSnapshot = deepClone(mergedState);
+                    lastCloudSnapshotSignature = mergedSignature;
+                    lastCloudMergeBaseline = deepClone(mergedState);
+                    cloudDataNeedsRestore = false;
+                    rememberLocalWriteSignature(mergedSignature);
+                    safeSetLocalStorage(CLOUD_CACHE_KEY, mergedSignature || JSON.stringify(mergedState));
                     return true;
                 } catch (error) {
                     recentLocalWriteSignatures.delete(signature);
@@ -10698,7 +10727,9 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             window.addEventListener('touchmove', dragMove, {passive: false});
         });
 
-        window.autoSaveResults = async function() {
+        window.autoSaveResults = function() {
+            if (isApplyingRemoteState) return;
+
             const inputs = document.querySelectorAll('.score-input');
             const roundMatchesUpdates = {};
             inputs.forEach(input => {
@@ -10710,7 +10741,16 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 if(roundMatchesUpdates[m.id]) return { ...m, ...roundMatchesUpdates[m.id] };
                 return m;
             });
-            await saveToSupabase(); renderStandings();
+            clearTimeout(autoSaveResultsTimer);
+            autoSaveResultsTimer = setTimeout(async () => {
+                autoSaveResultsTimer = null;
+                const saved = await saveToSupabase();
+                if (!saved) {
+                    showToast('No se pudieron guardar los resultados. Revisa la conexión e inténtalo de nuevo.');
+                    return;
+                }
+                renderStandings();
+            }, 150);
         };
 
         window.autoSaveTeams = async function() {
@@ -10723,7 +10763,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         };
 
         window.savePendingData = function() {
-            if (!isAdmin || !isAuthenticatedUser(currentUser?.id)) return;
+            if (isApplyingRemoteState || !isAdmin || !isAuthenticatedUser(currentUser?.id)) return;
             let needsSave = false;
             const teamInputs = document.querySelectorAll('input[id^="name-"]');
             if (teamInputs.length > 0) {
@@ -10752,13 +10792,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 const dataToSave = getPersistableState();
                 if (!dataToSave || !supabase) return;
 
-                const signature = getCloudStateSignature(dataToSave);
-                safeSetLocalStorage(CLOUD_CACHE_KEY, signature || JSON.stringify(dataToSave));
-
-                if (signature && signature === lastCloudSnapshotSignature) return;
-
-                rememberLocalWriteSignature(signature);
-                saveLeagueData(supabase, dataToSave).catch(e => console.error("Auto-save al cerrar falló:", e));
+                saveToSupabase().catch(e => console.error("Auto-save al cerrar falló:", e));
             }
         };
 
@@ -11549,17 +11583,31 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             setTimeout(() => URL.revokeObjectURL(url), 1500);
         }
 
+        function applyRemoteState(callback) {
+            const previousState = isApplyingRemoteState;
+            isApplyingRemoteState = true;
+            try {
+                return callback();
+            } finally {
+                isApplyingRemoteState = previousState;
+            }
+        }
+
         function useRecoveredDataInViewer(message = '') {
-            rootState = normalizeRootState(deepClone(RECOVERED_DATA));
-            selectLatestLeagueAsDefault(rootState);
-            activateLeague(rootState.activeLeagueId);
-            // Para restaurar la UI del espectador, esta es la copia segura mientras Supabase siga vacío.
-            lastCloudSnapshot = deepClone(RECOVERED_DATA);
-            safeSetLocalStorage(CLOUD_CACHE_KEY, JSON.stringify(getPersistableState()));
-            loadingScreen.style.display = 'none';
-            renderAll();
-            applyAdminMode();
-            if (message) showToast(message);
+            applyRemoteState(() => {
+                rootState = normalizeRootState(deepClone(RECOVERED_DATA));
+                selectLatestLeagueAsDefault(rootState);
+                activateLeague(rootState.activeLeagueId);
+                // Para restaurar la UI del espectador, esta es la copia segura mientras Supabase siga vacío.
+                lastCloudSnapshot = deepClone(RECOVERED_DATA);
+                lastCloudMergeBaseline = null;
+                cloudDataNeedsRestore = true;
+                safeSetLocalStorage(CLOUD_CACHE_KEY, JSON.stringify(getPersistableState()));
+                loadingScreen.style.display = 'none';
+                renderAll();
+                applyAdminMode();
+                if (message) showToast(message);
+            });
         }
 
         async function backupCloudBeforeDestructiveWrite(label = 'supabase-antes-de-cambio') {
@@ -11603,14 +11651,15 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
                 await backupCloudBeforeDestructiveWrite('supabase-antes-de-restaurar');
                 const recovered = deepClone(RECOVERED_DATA);
-                await saveLeagueData(supabase, recovered);
-                lastCloudSnapshot = deepClone(recovered);
-                lastCloudSnapshotSignature = getCloudStateSignature(recovered);
+                const restoredState = await saveLeagueData(supabase, recovered);
+                lastCloudSnapshot = deepClone(restoredState);
+                lastCloudSnapshotSignature = getCloudStateSignature(restoredState);
+                cloudDataNeedsRestore = false;
                 rememberLocalWriteSignature(lastCloudSnapshotSignature);
                 rootState = normalizeRootState(recovered);
                 selectLatestLeagueAsDefault(rootState);
                 activateLeague(rootState.activeLeagueId);
-                lastCloudSnapshot = deepClone(recovered);
+                lastCloudMergeBaseline = getPersistableState();
                 safeSetLocalStorage(CLOUD_CACHE_KEY, JSON.stringify(getPersistableState()));
                 renderAll();
                 applyAdminUiRestrictions();
@@ -11941,6 +11990,8 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 activateLeague(rootPayload.activeLeagueId);
                 lastCloudSnapshot = deepClone(rootPayload);
                 lastCloudSnapshotSignature = getCloudStateSignature(rootPayload);
+                lastCloudMergeBaseline = getPersistableState();
+                cloudDataNeedsRestore = false;
                 renderAll();
                 applyAdminUiRestrictions();
                 showToast('Datos locales migrados correctamente a Supabase.');
@@ -11961,7 +12012,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
                 installAdminGuards();
 
-                onAuthStateChanged(auth, async (user) => {
+                onAuthStateChanged(auth, (user) => {
                     currentUser = user;
                     isAdmin = isAuthenticatedUser(currentUser?.id);
 
@@ -11982,13 +12033,8 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
                     if (isAdmin && supabase) {
                         setTimeout(() => persistPendingPlayerMergeMigration(), 0);
-                        try {
-                            const current = await readLeagueData(supabase);
-                            if (!current || looksLikeAccidentalEmptyState(current)) {
-                                showToast('Supabase todavía tiene el estado vacío. Pulsa "Restaurar liga" para guardar la recuperación.');
-                            }
-                        } catch (error) {
-                            console.warn('No se pudo comprobar el estado de Supabase al iniciar sesión:', error);
+                        if (cloudDataNeedsRestore) {
+                            showToast('Supabase todavía tiene el estado vacío. Pulsa "Restaurar liga" para guardar la recuperación.');
                         }
                     }
                 });
@@ -12020,17 +12066,22 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 const initialCloudData = await readLeagueData(supabase);
 
                 if (initialCloudData && !looksLikeAccidentalEmptyState(initialCloudData)) {
-                    rootState = normalizeRootState(initialCloudData);
-                    selectLatestLeagueAsDefault(rootState);
-                    lastCloudSnapshot = deepClone(initialCloudData);
-                    lastCloudSnapshotSignature = getCloudStateSignature(initialCloudData);
-                    activateLeague(rootState.activeLeagueId);
-                    safeSetLocalStorage(CLOUD_CACHE_KEY, lastCloudSnapshotSignature || JSON.stringify(getPersistableState()));
-                    loadingScreen.style.display = 'none';
-                    renderAll();
-                    applyAdminMode();
+                    applyRemoteState(() => {
+                        rootState = normalizeRootState(initialCloudData);
+                        selectLatestLeagueAsDefault(rootState);
+                        lastCloudSnapshot = deepClone(initialCloudData);
+                        lastCloudSnapshotSignature = getCloudStateSignature(initialCloudData);
+                        cloudDataNeedsRestore = false;
+                        activateLeague(rootState.activeLeagueId);
+                        loadingScreen.style.display = 'none';
+                        renderAll();
+                        applyAdminMode();
+                        lastCloudMergeBaseline = getPersistableState();
+                        safeSetLocalStorage(CLOUD_CACHE_KEY, lastCloudSnapshotSignature || JSON.stringify(lastCloudMergeBaseline));
+                    });
                     setTimeout(() => persistPendingPlayerMergeMigration(), 0);
                 } else {
+                    cloudDataNeedsRestore = true;
                     // Si Supabase no existe o contiene exactamente el estado vacío accidental,
                     // mostramos la copia recuperada SIN escribir nada en la nube.
                     useRecoveredDataInViewer(
@@ -12051,8 +12102,9 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
         function startListening() {
             if (unsubscribe) unsubscribe();
-            unsubscribe = subscribeLeagueData(supabase, (raw) => {
+            unsubscribe = subscribeLeagueData(supabase, (raw) => applyRemoteState(() => {
                 if (looksLikeAccidentalEmptyState(raw)) {
+                    cloudDataNeedsRestore = true;
                     // Ignora el documento vacío accidental. Mantiene la recuperación visible.
                     if (!rootState || looksLikeAccidentalEmptyState(getPersistableState())) {
                         useRecoveredDataInViewer();
@@ -12065,10 +12117,12 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
                 const rawSignature = getCloudStateSignature(raw);
 
-                if (rawSignature && (rawSignature === lastCloudSnapshotSignature || isRecentLocalWriteSignature(rawSignature))) {
-                    lastCloudSnapshot = deepClone(raw);
-                    lastCloudSnapshotSignature = rawSignature;
+                if (rawSignature && rawSignature === lastCloudSnapshotSignature) {
                     safeSetLocalStorage(CLOUD_CACHE_KEY, rawSignature);
+                    return;
+                }
+
+                if (rawSignature && isRecentLocalWriteSignature(rawSignature)) {
                     return;
                 }
 
@@ -12083,6 +12137,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
                 lastCloudSnapshot = deepClone(raw);
                 lastCloudSnapshotSignature = rawSignature;
+                cloudDataNeedsRestore = false;
                 const incoming = normalizeRootState(raw);
 
                 // El activeLeagueId/activeBracketId guardados por el administrador
@@ -12102,8 +12157,9 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 safeSetLocalStorage(CLOUD_CACHE_KEY, rawSignature || JSON.stringify(getPersistableState()));
                 renderAll();
                 applyAdminUiRestrictions();
+                lastCloudMergeBaseline = getPersistableState();
                 setTimeout(() => persistPendingPlayerMergeMigration(), 0);
-            }, (error) => {
+            }), (error) => {
                 console.error("Snapshot error:", error);
                 showToast('No se pudo sincronizar con Supabase. Se mantiene la última copia segura.');
             });
