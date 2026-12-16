@@ -1350,7 +1350,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         }
 
         function updateBracketSaveButtonState() {
-            const button = document.getElementById('btn-save-bracket');
+            const button = document.getElementById('btnGuardarEliminatoria');
             if (!button) return;
 
             const label = button.querySelector('[data-bracket-save-label]');

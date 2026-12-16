@@ -338,14 +338,14 @@
                             <button onclick="openHistory('elimination')" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm">
                                 <i class="fa-solid fa-clock-rotate-left"></i> Historial
                             </button>
+                            <button id="btnGuardarEliminatoria" data-admin-only onclick="saveBracket()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-lg shadow transition-colors flex items-center gap-2 text-sm">
+                                <i class="fa-solid fa-floppy-disk"></i> <span data-bracket-save-label>Guardar</span>
+                            </button>
                             <button data-admin-only onclick="createNewElimination()" class="bg-violet-600 hover:bg-violet-700 text-white font-semibold py-2 px-3 rounded-lg transition-colors flex items-center gap-2 text-sm">
                                 <i class="fa-solid fa-plus"></i> Nueva Eliminatoria
                             </button>
                             <button id="btn-generate-bracket" data-admin-only onclick="generateBracketFromStandings()" class="px-3 py-2 bg-indigo-100 text-indigo-700 hover:bg-indigo-200 font-semibold rounded-lg transition-colors flex items-center gap-2 text-sm">
                                 <i class="fa-solid fa-wand-magic-sparkles"></i> Armar Top 8
-                            </button>
-                            <button id="btn-save-bracket" data-admin-only onclick="saveBracket()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-lg shadow transition-colors flex items-center gap-2 text-sm">
-                                <i class="fa-solid fa-floppy-disk"></i> <span data-bracket-save-label>Guardar</span>
                             </button>
                         </div>
                     </div>
