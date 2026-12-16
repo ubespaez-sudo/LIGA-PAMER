@@ -2,6 +2,7 @@ const TABLE_NAME = 'league_data';
 const RECORD_ID = 'main_data';
 let sharedClient = null;
 let authSubscription = null;
+let leagueDataWriteQueue = Promise.resolve();
 
 const isPlaceholderKey = (key) => !key || key.includes('...');
 
@@ -124,7 +125,14 @@ function mergeIdentifiedArrays(base, local, server) {
     const baseItems = getIdentifiedItems(base);
     const localItems = getIdentifiedItems(local);
     const serverItems = getIdentifiedItems(server);
-    if (!baseItems || !localItems || !serverItems) return cloneValue(local);
+    if (!baseItems || !localItems || !serverItems) {
+        if (base.length === local.length && base.length === server.length) {
+            return base.map((item, index) =>
+                mergeLocalChanges(item, local[index], server[index])
+            );
+        }
+        return cloneValue(local);
+    }
 
     const mergedItems = new Map();
     const ids = new Set([...serverItems.keys(), ...localItems.keys(), ...baseItems.keys()]);
@@ -196,11 +204,7 @@ function mergeRemoteState(server, local) {
                 .map(id => merged.get(id));
         }
 
-        const merged = [...server.map(cloneValue)];
-        for (const item of local) {
-            if (!merged.some(existing => valuesEqual(existing, item))) merged.push(cloneValue(item));
-        }
-        return merged;
+        return cloneValue(server);
     }
 
     if (isPlainObject(server) && isPlainObject(local)) {
@@ -220,29 +224,35 @@ export function mergeLeagueDataStates(base, local, server) {
     return mergeLocalChanges(base, local, server);
 }
 
-export async function saveLeagueData(client, state, baseState = null) {
+export function saveLeagueData(client, state, baseState = null) {
     if (!client) throw new Error('Supabase no está configurado.');
     if (!state) throw new Error('No hay datos para guardar.');
 
-    // Read the latest row immediately before merging and writing so unrelated
-    // concurrent changes are retained in the upserted document.
-    const currentState = await readLeagueData(client);
-    const mergedState = currentState
-        ? (baseState
-            ? mergeLocalChanges(baseState, state, currentState)
-            : mergeRemoteState(currentState, state))
-        : cloneValue(state);
+    const writeOperation = async () => {
+        // Read the latest row immediately before merging and writing so unrelated
+        // concurrent changes are retained in the upserted document.
+        const currentState = await readLeagueData(client);
+        const mergedState = currentState
+            ? (baseState
+                ? mergeLocalChanges(baseState, state, currentState)
+                : mergeRemoteState(currentState, state))
+            : cloneValue(state);
 
-    const { error } = await client
-        .from(TABLE_NAME)
-        .upsert({
-            id: RECORD_ID,
-            version: mergedState.version || 2,
-            data: mergedState,
-            updated_at: new Date().toISOString()
-        });
-    if (error) throw error;
-    return mergedState;
+        const { error } = await client
+            .from(TABLE_NAME)
+            .upsert({
+                id: RECORD_ID,
+                version: mergedState.version || 2,
+                data: mergedState,
+                updated_at: new Date().toISOString()
+            });
+        if (error) throw error;
+        return mergedState;
+    };
+
+    const queuedWrite = leagueDataWriteQueue.then(writeOperation, writeOperation);
+    leagueDataWriteQueue = queuedWrite.then(() => undefined, () => undefined);
+    return queuedWrite;
 }
 
 export function subscribeLeagueData(client, onData, onError) {

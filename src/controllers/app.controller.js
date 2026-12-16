@@ -9078,7 +9078,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             }
 
             // Copia inmutable: preserva el orden correcto aunque el usuario siga editando.
-            const frozenState = deepClone(dataToSave);
+            const frozenState = dataToSave;
             rememberLocalWriteSignature(signature);
 
             const writeOperation = async () => {
@@ -9242,9 +9242,19 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
         function calculatePlayerStats(phase) {
             const stats = {};
-            const statCompetitionId = phase === 'liga'
-                ? getStatsDomesticCompetition()?.id
-                : getStatsPhaseBracketEdition(phase)?.id;
+            const statsCompetition = phase === 'liga'
+                ? getStatsDomesticCompetition()
+                : getStatsPhaseBracketEdition(phase);
+            const statCompetitionId = statsCompetition?.id;
+            const normalizeCompetitionName = value => String(value || '').trim().toLocaleLowerCase();
+            const disciplineCompetitions = getDisciplineCompetitions();
+            const disciplineCards = (appState.disciplinaryCards || []).filter(card => {
+                const cardCompetition = disciplineCompetitions.find(item => item.id === card.competitionId)
+                    || disciplineCompetitions.find(item =>
+                        normalizeCompetitionName(item.name) === normalizeCompetitionName(card.competitionName)
+                    );
+                return cardCompetition?.id === statCompetitionId;
+            });
             
             appState.teams.forEach(team => {
                 if(team.players) {
@@ -9314,40 +9324,42 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             }
 
             const disciplineCounts = new Map();
-            (appState.disciplinaryCards || [])
-                .filter(card => card.competitionId === statCompetitionId)
-                .forEach(card => {
-                    let player = card.playerId ? stats[card.playerId] : null;
-                    if (!player) {
-                        player = Object.values(stats).find(item =>
-                            item.teamId === card.teamId &&
-                            String(item.name || '').trim().toLocaleLowerCase() ===
-                                String(card.playerName || '').trim().toLocaleLowerCase()
-                        );
-                    }
-                    if (!player) {
-                        const playerKey = card.playerId || `${card.teamId}:${String(card.playerName || '').toLocaleLowerCase()}`;
-                        player = stats[playerKey] = {
-                            id: card.playerId || playerKey,
-                            name: card.playerName || 'Jugador',
-                            img: '',
-                            teamId: card.teamId || '',
-                            teamName: card.teamName || '',
-                            teamLogo: '',
-                            goals: 0,
-                            assists: 0,
-                            yellows: 0,
-                            reds: 0,
-                            ratingSum: 0,
-                            ratingCount: 0,
-                            mvpMatch: 0,
-                            mvpMatchday: 0
-                        };
-                    }
-                    const counts = disciplineCounts.get(player) || { yellow: 0, red: 0 };
-                    counts[card.type === 'red' ? 'red' : 'yellow'] += 1;
-                    disciplineCounts.set(player, counts);
-                });
+            disciplineCards.forEach(card => {
+                let player = card.playerId ? stats[card.playerId] : null;
+                if (player && (
+                    (card.teamId && player.teamId !== card.teamId) ||
+                    (card.playerName && normalizeCompetitionName(player.name) !== normalizeCompetitionName(card.playerName))
+                )) player = null;
+                if (!player) {
+                    player = Object.values(stats).find(item =>
+                        (!card.teamId || item.teamId === card.teamId) &&
+                        normalizeCompetitionName(item.name) === normalizeCompetitionName(card.playerName)
+                    );
+                }
+                if (!player) {
+                    const playerKey = card.playerId || `${card.teamId}:${String(card.playerName || '').toLocaleLowerCase()}`;
+                    const team = appState.teams.find(item => item.id === card.teamId);
+                    player = stats[playerKey] = {
+                        id: card.playerId || playerKey,
+                        name: card.playerName || 'Jugador',
+                        img: team?.logo || '',
+                        teamId: card.teamId || '',
+                        teamName: card.teamName || team?.name || '',
+                        teamLogo: team?.logo || '',
+                        goals: 0,
+                        assists: 0,
+                        yellows: 0,
+                        reds: 0,
+                        ratingSum: 0,
+                        ratingCount: 0,
+                        mvpMatch: 0,
+                        mvpMatchday: 0
+                    };
+                }
+                const counts = disciplineCounts.get(player) || { yellow: 0, red: 0 };
+                counts[card.type === 'red' ? 'red' : 'yellow'] += 1;
+                disciplineCounts.set(player, counts);
+            });
 
             disciplineCounts.forEach((counts, player) => {
                 // Event totals may already include manual records; use the larger
@@ -10821,30 +10833,38 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             if (teamInputs.length > 0) {
                 appState.teams = appState.teams.map(team => {
                     const nameInput = document.getElementById(`name-${team.id}`); const logoInput = document.getElementById(`logo-${team.id}`);
-                    if(nameInput && logoInput) { return { ...team, name: nameInput.value.trim() || team.name, logo: logoInput.value.trim() || team.logo }; }
+                    if (nameInput && logoInput) {
+                        const name = nameInput.value.trim() || team.name;
+                        const logo = logoInput.value.trim() || team.logo;
+                        if (name !== team.name || logo !== team.logo) needsSave = true;
+                        return { ...team, name, logo };
+                    }
                     return team;
                 });
-                needsSave = true;
             }
 
-            const bracketInputs = document.querySelectorAll('.bracket-input');
-            if(bracketInputs.length > 0 && appState.bracket) {
-                 bracketInputs.forEach(input => {
-                    const id = input.dataset.bracketId; const type = input.dataset.type;
-                    if(!id || !type) return; let val = input.value === "" ? null : input.value;
-                    if (id === 'root' && type === 'tournamentMvp') {
-                        if (appState.bracket.tournamentMvp !== val) { appState.bracket.tournamentMvp = val; needsSave = true; }
-                        return;
-                    }
-                    if(appState.bracket[id] && appState.bracket[id][type] !== val) { appState.bracket[id][type] = val; needsSave = true; }
-                 });
+            if (document.querySelector('.bracket-input') && appState.bracket) {
+                const bracketWasDirty = isActiveBracketDirty();
+                const bracketBeforeCapture = JSON.stringify(appState.bracket);
+                window.autoSaveBracket({ persist: false, rerender: false });
+                const bracketChanged = JSON.stringify(appState.bracket) !== bracketBeforeCapture;
+                if (bracketWasDirty || bracketChanged) {
+                    syncActiveBracketEdition();
+                    commitActiveBracketSnapshot();
+                    needsSave = true;
+                } else {
+                    markActiveBracketClean();
+                }
             }
 
             if (needsSave) {
-                const dataToSave = getPersistableState();
-                if (!dataToSave || !supabase) return;
+                if (!rootState || !supabase) return;
 
-                saveToSupabase().catch(e => console.error("Auto-save al cerrar falló:", e));
+                saveToSupabase()
+                    .then(saved => {
+                        if (saved && isActiveBracketDirty()) markActiveBracketClean();
+                    })
+                    .catch(e => console.error("Auto-save al cerrar falló:", e));
             }
         };
 
