@@ -26,7 +26,8 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             bracketEditions: [],
             activeBracketId: null,
             matchdayMvps: {},
-            transfers: []
+            transfers: [],
+            disciplinaryCards: []
         };
         let currentMatchday = 1;
         let selectedClubTeamId = null;
@@ -380,6 +381,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 qualificationSlots: liga1.qualificationSlots,
 
                 transfers: [],
+                disciplinaryCards: [],
                 freeAgents: [],
                 bracketEditions: [firstEdition],
                 activeBracketId: firstEdition.id,
@@ -632,6 +634,20 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             };
 
             normalizeDomesticLeagues(league, legacyMatches, legacyMatchdayMvps, legacyQualificationSlots);
+            league.disciplinaryCards = Array.isArray(league.disciplinaryCards)
+                ? league.disciplinaryCards.filter(card => card && typeof card === 'object').map(card => ({
+                    id: card.id || makeId('card'),
+                    competitionId: card.competitionId || '',
+                    competitionName: card.competitionName || '',
+                    teamId: card.teamId || '',
+                    teamName: card.teamName || '',
+                    playerId: card.playerId || '',
+                    playerName: card.playerName || '',
+                    type: card.type === 'red' ? 'red' : 'yellow',
+                    matchday: card.matchday || '',
+                    createdAt: card.createdAt || new Date().toISOString()
+                }))
+                : [];
 
             league.transfers = Array.isArray(league.transfers) ? league.transfers.map((transfer, index) => ({
                 id: transfer.id || makeId('transfer'),
@@ -1104,6 +1120,20 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             };
             applyKnownPlayerMergeMigrations(migratedRoot);
             return migratedRoot;
+        }
+
+        function selectLatestLeagueAsDefault(state) {
+            if (!state || !Array.isArray(state.leagues) || state.leagues.length === 0) return null;
+
+            const latest = [...state.leagues].sort((a, b) => {
+                const byCreatedAt = (new Date(b.createdAt || 0).getTime() || 0)
+                    - (new Date(a.createdAt || 0).getTime() || 0);
+                return byCreatedAt || String(b.name || '').localeCompare(String(a.name || ''), 'es', { numeric: true });
+            })[0];
+
+            state.activeLeagueId = latest.id;
+            latest.activeDomesticLeagueId = 'liga1';
+            return latest;
         }
 
         const VIEWER_ELIMINATION_SELECTION_KEY = 'ligaPyaViewerEliminationSelectionV1';
@@ -1714,6 +1744,22 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                     leagueSelect.dataset.optionsSignature = signature;
                 }
                 leagueSelect.value = appState.id;
+            }
+
+            if (rootState && appState) {
+                const ordered = [...rootState.leagues].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+                const signature = JSON.stringify(ordered.map(league => [league.id, league.name]));
+                ['results-season-select', 'elimination-season-select', 'stats-season-select'].forEach(id => {
+                    const select = document.getElementById(id);
+                    if (!select) return;
+                    if (select.dataset.optionsSignature !== signature) {
+                        select.innerHTML = ordered
+                            .map(league => `<option value="${escapeTransferText(league.id)}">${escapeTransferText(league.name)}</option>`)
+                            .join('');
+                        select.dataset.optionsSignature = signature;
+                    }
+                    select.value = appState.id;
+                });
             }
 
             const clubSeasonSelect = document.getElementById('club-season-select');
@@ -2999,7 +3045,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 actionContainer.innerHTML = `<button onclick="saveFixture()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-colors flex items-center gap-2"><i class="fa-solid fa-check"></i> Confirmar Cruces</button>`;
                 mvpContainer.innerHTML = ''; 
             } else {
-                actionContainer.innerHTML = `<button onclick="saveResults()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-colors flex items-center gap-2"><i class="fa-solid fa-floppy-disk"></i> Guardar Resultados de la Fecha</button>`;
+                actionContainer.innerHTML = `<button data-admin-only onclick="saveResults()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-colors flex items-center gap-2"><i class="fa-solid fa-floppy-disk"></i> Guardar Resultados de la Fecha</button>`;
                 
                 let allPlayersOptions = `<option value="">-- Seleccionar MVP de la Fecha --</option>`;
                 domesticTeams.forEach(t => {
@@ -6068,13 +6114,17 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         window.saveBracket = async function() {
             if (!adminActionAllowed()) return;
 
+            const competitionName = appState?.bracketEditions?.find(edition => edition.id === appState.activeBracketId)?.name
+                || 'Eliminatoria';
             const saved = await window.autoSaveBracket({
                 persist: true,
                 rerender: false
             });
 
             if (saved) {
-                showToast("Eliminatoria guardada en Supabase");
+                showToast(`Cambios guardados en ${competitionName}`);
+            } else {
+                showToast(`No se pudieron guardar los cambios de ${competitionName}. Revisa la conexión e inténtalo de nuevo.`);
             }
         };
 
@@ -8732,8 +8782,12 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
             bindDomesticCompetition(appState, competition.id);
 
-            await saveToSupabase();
-            showToast(`Resultados de la Fecha ${currentMatchday} guardados`);
+            const saved = await saveToSupabase();
+            if (!saved) {
+                showToast(`No se pudieron guardar los resultados de ${competition.name}. Revisa la conexión e inténtalo de nuevo.`);
+                return;
+            }
+            showToast(`Cambios guardados en ${competition.name}`);
             renderStandings();
             renderCurrentMatchday();
         };
@@ -9327,6 +9381,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             renderList('top-rated-list', topRated, 'rating');
             renderList('top-mvp-match-list', topMvpMatch, 'mvpMatch');
             renderList('top-mvp-matchday-list', topMvpMatchday, 'mvpMatchday');
+            renderDisciplineManager();
 
             // Agrupar llamadas rápidas: solo se dibuja el último frame solicitado.
             if (phase === 'liga') {
@@ -9335,6 +9390,251 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 cancelAnimationFrame(evolutionChartRenderFrame);
                 evolutionChartRenderFrame = null;
             }
+        };
+
+        let editingDisciplineCardId = null;
+
+        function getDisciplineCompetitions() {
+            return [
+                ...(appState?.domesticLeagues || []).map(competition => ({
+                    id: competition.id,
+                    name: competition.name
+                })),
+                ...(appState?.bracketEditions || []).map(edition => ({
+                    id: edition.id,
+                    name: edition.name
+                }))
+            ];
+        }
+
+        function renderDisciplineManager() {
+            if (!appState) return;
+
+            const competitionSelect = document.getElementById('discipline-competition');
+            const teamSelect = document.getElementById('discipline-team');
+            const teamFilter = document.getElementById('discipline-filter-team');
+            const competitions = getDisciplineCompetitions();
+            const teams = appState.teams || [];
+
+            if (competitionSelect) {
+                const selected = competitionSelect.value || appState.activeDomesticLeagueId || 'liga1';
+                const signature = JSON.stringify(competitions.map(item => [item.id, item.name]));
+                if (competitionSelect.dataset.optionsSignature !== signature) {
+                    competitionSelect.innerHTML = competitions.map(item =>
+                        `<option value="${escapeTransferText(item.id)}">${escapeTransferText(item.name)}</option>`
+                    ).join('');
+                    competitionSelect.dataset.optionsSignature = signature;
+                }
+                competitionSelect.value = competitions.some(item => item.id === selected)
+                    ? selected
+                    : competitions[0]?.id || '';
+            }
+
+            if (teamSelect) {
+                const selected = teamSelect.value;
+                const signature = JSON.stringify(teams.map(team => [team.id, team.name]));
+                if (teamSelect.dataset.optionsSignature !== signature) {
+                    teamSelect.innerHTML = teams.map(team =>
+                        `<option value="${escapeTransferText(team.id)}">${escapeTransferText(team.name)}</option>`
+                    ).join('');
+                    teamSelect.dataset.optionsSignature = signature;
+                }
+                if (teams.some(team => team.id === selected)) teamSelect.value = selected;
+                else teamSelect.value = teams[0]?.id || '';
+                updateDisciplinePlayerOptions();
+            }
+
+            if (teamFilter) {
+                const selected = teamFilter.value;
+                const signature = JSON.stringify(teams.map(team => [team.id, team.name]));
+                if (teamFilter.dataset.optionsSignature !== signature) {
+                    teamFilter.innerHTML = '<option value="">Todos los equipos</option>' + teams.map(team =>
+                        `<option value="${escapeTransferText(team.id)}">${escapeTransferText(team.name)}</option>`
+                    ).join('');
+                    teamFilter.dataset.optionsSignature = signature;
+                }
+                if (teams.some(team => team.id === selected)) teamFilter.value = selected;
+                else teamFilter.value = '';
+            }
+
+            window.renderDisciplineCards();
+        }
+
+        window.updateDisciplinePlayerOptions = function() {
+            const teamId = document.getElementById('discipline-team')?.value;
+            const team = appState?.teams?.find(item => item.id === teamId);
+            const datalist = document.getElementById('discipline-player-options');
+            if (!datalist) return;
+            datalist.innerHTML = (team?.players || []).map(player =>
+                `<option value="${escapeTransferText(player.name || '')}"></option>`
+            ).join('');
+        };
+
+        window.renderDisciplineCards = function() {
+            const body = document.getElementById('discipline-cards-body');
+            const summary = document.getElementById('discipline-summary');
+            if (!body || !appState) return;
+
+            const teamId = document.getElementById('discipline-filter-team')?.value || '';
+            const query = (document.getElementById('discipline-filter-player')?.value || '').trim().toLocaleLowerCase();
+            const cards = Array.isArray(appState.disciplinaryCards) ? appState.disciplinaryCards : [];
+            const totalsByPlayer = new Map();
+            cards.forEach(card => {
+                const key = card.playerId || `${card.teamId}:${String(card.playerName || '').toLocaleLowerCase()}`;
+                const totals = totalsByPlayer.get(key) || { yellow: 0, red: 0 };
+                totals[card.type === 'red' ? 'red' : 'yellow'] += 1;
+                totalsByPlayer.set(key, totals);
+            });
+
+            const visible = cards.filter(card =>
+                (!teamId || card.teamId === teamId) &&
+                (!query || String(card.playerName || '').toLocaleLowerCase().includes(query))
+            ).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+
+            const yellowCount = visible.filter(card => card.type !== 'red').length;
+            const redCount = visible.length - yellowCount;
+            if (summary) {
+                summary.textContent = `${visible.length} registro${visible.length === 1 ? '' : 's'} · ${yellowCount} amarillas · ${redCount} rojas en ${appState.name || 'esta temporada'}`;
+            }
+
+            if (!visible.length) {
+                body.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-500">No hay tarjetas registradas para estos filtros.</td></tr>';
+                return;
+            }
+
+            body.innerHTML = visible.map(card => {
+                const totals = totalsByPlayer.get(card.playerId || `${card.teamId}:${String(card.playerName || '').toLocaleLowerCase()}`) || { yellow: 0, red: 0 };
+                const typeName = card.type === 'red' ? 'Roja' : 'Amarilla';
+                const typeClass = card.type === 'red'
+                    ? 'bg-red-100 text-red-700'
+                    : 'bg-yellow-100 text-yellow-800';
+                return `<tr>
+                    <td class="p-3 font-semibold text-slate-800">${escapeTransferText(card.playerName)}</td>
+                    <td class="p-3 text-slate-600">${escapeTransferText(card.teamName)}</td>
+                    <td class="p-3 text-slate-600">${escapeTransferText(card.competitionName || 'Competición')}</td>
+                    <td class="p-3 text-slate-600">${escapeTransferText(card.matchday)}</td>
+                    <td class="p-3"><span class="rounded-full px-2.5 py-1 text-xs font-black ${typeClass}">${typeName}</span></td>
+                    <td class="p-3 whitespace-nowrap"><span class="font-bold text-yellow-600">${totals.yellow} A</span><span class="mx-1 text-slate-300">·</span><span class="font-bold text-red-600">${totals.red} R</span></td>
+                    <td data-admin-only class="p-3 whitespace-nowrap">
+                        <button type="button" onclick="editDisciplineCard('${escapeTransferText(card.id)}')" class="text-indigo-600 hover:text-indigo-800 font-bold mr-3" title="Editar"><i class="fa-solid fa-pen"></i></button>
+                        <button type="button" onclick="deleteDisciplineCard('${escapeTransferText(card.id)}')" class="text-red-600 hover:text-red-800 font-bold" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>`;
+            }).join('');
+        };
+
+        function resetDisciplineCardForm() {
+            editingDisciplineCardId = null;
+            const name = document.getElementById('discipline-player-name');
+            const matchday = document.getElementById('discipline-matchday');
+            const type = document.getElementById('discipline-card-type');
+            const title = document.getElementById('discipline-form-title');
+            const saveButton = document.getElementById('discipline-save-button');
+            const cancelButton = document.getElementById('discipline-cancel-button');
+            if (name) name.value = '';
+            if (matchday) matchday.value = '';
+            if (type) type.value = 'yellow';
+            if (title) title.textContent = 'Registrar tarjeta';
+            if (saveButton) saveButton.innerHTML = '<i class="fa-solid fa-floppy-disk mr-1"></i>Guardar';
+            if (cancelButton) cancelButton.classList.add('hidden');
+        }
+
+        window.cancelDisciplineCardEdit = function() {
+            resetDisciplineCardForm();
+        };
+
+        window.editDisciplineCard = function(cardId) {
+            if (!adminActionAllowed()) return;
+            const card = (appState?.disciplinaryCards || []).find(item => item.id === cardId);
+            if (!card) return;
+
+            editingDisciplineCardId = card.id;
+            document.getElementById('discipline-competition').value = card.competitionId;
+            document.getElementById('discipline-team').value = card.teamId;
+            window.updateDisciplinePlayerOptions();
+            document.getElementById('discipline-player-name').value = card.playerName || '';
+            document.getElementById('discipline-card-type').value = card.type === 'red' ? 'red' : 'yellow';
+            document.getElementById('discipline-matchday').value = card.matchday || '';
+            document.getElementById('discipline-form-title').textContent = 'Editar tarjeta';
+            document.getElementById('discipline-save-button').innerHTML = '<i class="fa-solid fa-floppy-disk mr-1"></i>Guardar cambios';
+            document.getElementById('discipline-cancel-button').classList.remove('hidden');
+            document.getElementById('discipline-player-name').focus();
+        };
+
+        window.saveDisciplineCard = async function() {
+            if (!adminActionAllowed()) return;
+
+            const competitionId = document.getElementById('discipline-competition')?.value || '';
+            const teamId = document.getElementById('discipline-team')?.value || '';
+            const playerName = document.getElementById('discipline-player-name')?.value.trim() || '';
+            const type = document.getElementById('discipline-card-type')?.value === 'red' ? 'red' : 'yellow';
+            const matchday = document.getElementById('discipline-matchday')?.value.trim() || '';
+            const competition = getDisciplineCompetitions().find(item => item.id === competitionId);
+            const team = appState?.teams?.find(item => item.id === teamId);
+
+            if (!competition || !team || !playerName || !matchday) {
+                showToast('Completa competición, equipo, jugador y fecha/jornada.');
+                return;
+            }
+
+            const player = (team.players || []).find(item =>
+                String(item.name || '').trim().toLocaleLowerCase() === playerName.toLocaleLowerCase()
+            );
+            const editedIndex = (appState.disciplinaryCards || []).findIndex(card => card.id === editingDisciplineCardId);
+            const previousCard = editedIndex >= 0 ? deepClone(appState.disciplinaryCards[editedIndex]) : null;
+            const card = {
+                id: previousCard?.id || makeId('card'),
+                competitionId,
+                competitionName: competition.name,
+                teamId: team.id,
+                teamName: team.name,
+                playerId: player?.id || (
+                    previousCard?.teamId === team.id &&
+                    String(previousCard?.playerName || '').toLocaleLowerCase() === playerName.toLocaleLowerCase()
+                        ? previousCard.playerId
+                        : ''
+                ),
+                playerName,
+                type,
+                matchday,
+                createdAt: previousCard?.createdAt || new Date().toISOString()
+            };
+
+            if (editedIndex >= 0) appState.disciplinaryCards[editedIndex] = card;
+            else appState.disciplinaryCards.push(card);
+
+            const saved = await saveToSupabase();
+            if (!saved) {
+                if (editedIndex >= 0) appState.disciplinaryCards[editedIndex] = previousCard;
+                else appState.disciplinaryCards = appState.disciplinaryCards.filter(item => item.id !== card.id);
+                showToast(`No se pudo guardar la tarjeta en ${appState.name}. Revisa la conexión e inténtalo de nuevo.`);
+                renderStats();
+                return;
+            }
+
+            resetDisciplineCardForm();
+            renderStats();
+            showToast(`Tarjeta guardada en ${appState.name}.`);
+        };
+
+        window.deleteDisciplineCard = async function(cardId) {
+            if (!adminActionAllowed()) return;
+            const existing = (appState?.disciplinaryCards || []).find(card => card.id === cardId);
+            if (!existing || !confirm(`¿Eliminar la tarjeta de ${existing.playerName}?`)) return;
+
+            const previousCards = appState.disciplinaryCards;
+            appState.disciplinaryCards = previousCards.filter(card => card.id !== cardId);
+            const saved = await saveToSupabase();
+            if (!saved) {
+                appState.disciplinaryCards = previousCards;
+                showToast(`No se pudo eliminar la tarjeta de ${appState.name}. Revisa la conexión e inténtalo de nuevo.`);
+                renderStats();
+                return;
+            }
+
+            if (editingDisciplineCardId === cardId) resetDisciplineCardForm();
+            renderStats();
+            showToast(`Tarjeta eliminada de ${appState.name}.`);
         };
 
         // --- SISTEMA DE PLANTILLAS Y ALINEACIONES ---
@@ -11251,6 +11551,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
         function useRecoveredDataInViewer(message = '') {
             rootState = normalizeRootState(deepClone(RECOVERED_DATA));
+            selectLatestLeagueAsDefault(rootState);
             activateLeague(rootState.activeLeagueId);
             // Para restaurar la UI del espectador, esta es la copia segura mientras Supabase siga vacío.
             lastCloudSnapshot = deepClone(RECOVERED_DATA);
@@ -11307,6 +11608,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 lastCloudSnapshotSignature = getCloudStateSignature(recovered);
                 rememberLocalWriteSignature(lastCloudSnapshotSignature);
                 rootState = normalizeRootState(recovered);
+                selectLatestLeagueAsDefault(rootState);
                 activateLeague(rootState.activeLeagueId);
                 lastCloudSnapshot = deepClone(recovered);
                 safeSetLocalStorage(CLOUD_CACHE_KEY, JSON.stringify(getPersistableState()));
@@ -11340,6 +11642,8 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             'openDomesticLeagueManager', 'saveDomesticLeagueSetup',
             'updateQualificationSlots', 'openClubMusicManager', 'saveClubMusicConfig',
             'removeClubMusicConfig', 'handleClubMusicFileSelect',
+            'saveDisciplineCard', 'editDisciplineCard', 'deleteDisciplineCard',
+            'cancelDisciplineCardEdit',
             'refreshRostersFromPreviousSeason'
         ];
 
@@ -11716,6 +12020,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
                 if (initialCloudData && !looksLikeAccidentalEmptyState(initialCloudData)) {
                     rootState = normalizeRootState(initialCloudData);
+                    selectLatestLeagueAsDefault(rootState);
                     lastCloudSnapshot = deepClone(initialCloudData);
                     lastCloudSnapshotSignature = getCloudStateSignature(initialCloudData);
                     activateLeague(rootState.activeLeagueId);
