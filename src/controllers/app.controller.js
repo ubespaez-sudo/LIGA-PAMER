@@ -9609,8 +9609,10 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const player = (team.players || []).find(item =>
                 String(item.name || '').trim().toLocaleLowerCase() === playerName.toLocaleLowerCase()
             );
-            const editedIndex = (appState.disciplinaryCards || []).findIndex(card => card.id === editingDisciplineCardId);
-            const previousCard = editedIndex >= 0 ? deepClone(appState.disciplinaryCards[editedIndex]) : null;
+            const cards = Array.isArray(appState.disciplinaryCards) ? appState.disciplinaryCards : [];
+            appState.disciplinaryCards = cards;
+            const editedIndex = cards.findIndex(card => card.id === editingDisciplineCardId);
+            const previousCard = editedIndex >= 0 ? deepClone(cards[editedIndex]) : null;
             const card = {
                 id: previousCard?.id || makeId('card'),
                 competitionId,
@@ -9629,20 +9631,26 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 createdAt: previousCard?.createdAt || new Date().toISOString()
             };
 
-            if (editedIndex >= 0) appState.disciplinaryCards[editedIndex] = card;
-            else appState.disciplinaryCards.push(card);
+            if (editedIndex >= 0) cards[editedIndex] = card;
+            else cards.push(card);
+            window.renderDisciplineCards();
 
-            const saved = await saveToSupabase();
+            let saved = false;
+            try {
+                saved = await saveToSupabase();
+            } catch (error) {
+                console.error('Error al guardar la tarjeta:', error);
+            }
             if (!saved) {
-                if (editedIndex >= 0) appState.disciplinaryCards[editedIndex] = previousCard;
-                else appState.disciplinaryCards = appState.disciplinaryCards.filter(item => item.id !== card.id);
+                if (editedIndex >= 0) cards[editedIndex] = previousCard;
+                else appState.disciplinaryCards = cards.filter(item => item.id !== card.id);
+                window.renderDisciplineCards();
                 showToast(`No se pudo guardar la tarjeta en ${appState.name}. Revisa la conexión e inténtalo de nuevo.`);
-                renderStats();
                 return;
             }
 
             resetDisciplineCardForm();
-            renderStats();
+            window.renderDisciplineCards();
             showToast(`Tarjeta guardada en ${appState.name}.`);
         };
 
