@@ -181,6 +181,41 @@ function mergeLocalChanges(base, local, server) {
     return cloneValue(local);
 }
 
+function mergeRemoteState(server, local) {
+    if (Array.isArray(server) && Array.isArray(local)) {
+        const serverItems = getIdentifiedItems(server);
+        const localItems = getIdentifiedItems(local);
+        if (serverItems && localItems) {
+            const merged = new Map(serverItems);
+            for (const [id, item] of localItems) {
+                merged.set(id, serverItems.has(id)
+                    ? mergeRemoteState(serverItems.get(id), item)
+                    : cloneValue(item));
+            }
+            return [...serverItems.keys(), ...[...localItems.keys()].filter(id => !serverItems.has(id))]
+                .map(id => merged.get(id));
+        }
+
+        const merged = [...server.map(cloneValue)];
+        for (const item of local) {
+            if (!merged.some(existing => valuesEqual(existing, item))) merged.push(cloneValue(item));
+        }
+        return merged;
+    }
+
+    if (isPlainObject(server) && isPlainObject(local)) {
+        const merged = cloneValue(server);
+        for (const [key, value] of Object.entries(local)) {
+            merged[key] = Object.prototype.hasOwnProperty.call(server, key)
+                ? mergeRemoteState(server[key], value)
+                : cloneValue(value);
+        }
+        return merged;
+    }
+
+    return cloneValue(server);
+}
+
 export function mergeLeagueDataStates(base, local, server) {
     return mergeLocalChanges(base, local, server);
 }
@@ -189,9 +224,13 @@ export async function saveLeagueData(client, state, baseState = null) {
     if (!client) throw new Error('Supabase no está configurado.');
     if (!state) throw new Error('No hay datos para guardar.');
 
+    // Read the latest row immediately before merging and writing so unrelated
+    // concurrent changes are retained in the upserted document.
     const currentState = await readLeagueData(client);
-    const mergedState = currentState && baseState
-        ? mergeLocalChanges(baseState, state, currentState)
+    const mergedState = currentState
+        ? (baseState
+            ? mergeLocalChanges(baseState, state, currentState)
+            : mergeRemoteState(currentState, state))
         : cloneValue(state);
 
     const { error } = await client
