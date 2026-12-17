@@ -1256,6 +1256,13 @@
             </div>
             
             <div class="p-4 flex-1 overflow-y-auto bg-slate-900">
+                <div id="lineup-leg-selector" class="hidden flex items-center justify-center gap-3 mb-5">
+                    <label for="lineup-leg-select" class="text-sm font-bold text-slate-200">Partido:</label>
+                    <select id="lineup-leg-select" onchange="changeLineupLeg(this.value)" class="bg-slate-800 border border-slate-600 rounded-lg px-3 py-1.5 text-sm font-bold text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="ida">Ida</option>
+                        <option value="vuelta">Vuelta</option>
+                    </select>
+                </div>
                 <!-- VISTA SIMPLE PARA ESPECTADORES -->
                 <div id="lineup-viewer-content" class="hidden">
                     <div id="lineup-viewer-score" class="mb-5"></div>

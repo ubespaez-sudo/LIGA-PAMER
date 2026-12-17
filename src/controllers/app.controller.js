@@ -4506,15 +4506,15 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 if (!match || !match.home || !match.away) return;
                 if (match.home !== teamId && match.away !== teamId) return;
 
-                const pushLeg = (suffix, homeGoals, awayGoals, legIndex, mvpValue) => {
+                const pushLeg = (suffix, homeGoals, awayGoals, legIndex, mvpValue, lineupData = match) => {
                     matches.push({
                         id: `${edition?.id || 'elim'}-${key}-${suffix || 'single'}`,
                         homeId: match.home,
                         awayId: match.away,
                         homeGoals,
                         awayGoals,
-                        lineupHome: Array.isArray(match.lineupHome) ? match.lineupHome : [],
-                        lineupAway: Array.isArray(match.lineupAway) ? match.lineupAway : [],
+                        lineupHome: Array.isArray(lineupData.lineupHome) ? lineupData.lineupHome : [],
+                        lineupAway: Array.isArray(lineupData.lineupAway) ? lineupData.lineupAway : [],
                         phase: `elim:${edition?.id || ''}`,
                         editionId: edition?.id || null,
                         competitionLabel,
@@ -4525,8 +4525,8 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 };
 
                 if (isTwoLegged) {
-                    pushLeg('Ida', match.hScoreIda ?? null, match.aScoreIda ?? null, 1, match.mvpIda);
-                    pushLeg('Vuelta', match.hScoreVuelta ?? null, match.aScoreVuelta ?? null, 2, match.mvpVuelta);
+                    pushLeg('Ida', match.hScoreIda ?? null, match.aScoreIda ?? null, 1, match.mvpIda, getBracketLineupLegData(match, 'ida'));
+                    pushLeg('Vuelta', match.hScoreVuelta ?? null, match.aScoreVuelta ?? null, 2, match.mvpVuelta, getBracketLineupLegData(match, 'vuelta'));
                 } else {
                     pushLeg('', match.hScore ?? null, match.aScore ?? null, 1, match.mvp);
                 }
@@ -4703,14 +4703,18 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 getBracketMatchEntries(bracket).forEach(({match, isTwoLegged}) => {
                     if (!match || (match.home !== teamId && match.away !== teamId)) return;
 
-                    if (match.home === teamId) processLineup(match.lineupHome);
-                    if (match.away === teamId) processLineup(match.lineupAway);
-
                     if (isTwoLegged) {
+                        ['ida', 'vuelta'].forEach(leg => {
+                            const legData = getBracketLineupLegData(match, leg);
+                            if (match.home === teamId) processLineup(legData.lineupHome);
+                            if (match.away === teamId) processLineup(legData.lineupAway);
+                        });
                         if (match.mvpIda && stats[match.mvpIda]) stats[match.mvpIda].mvpMatch += 1;
                         if (match.mvpVuelta && stats[match.mvpVuelta]) stats[match.mvpVuelta].mvpMatch += 1;
-                    } else if (match.mvp && stats[match.mvp]) {
-                        stats[match.mvp].mvpMatch += 1;
+                    } else {
+                        if (match.home === teamId) processLineup(match.lineupHome);
+                        if (match.away === teamId) processLineup(match.lineupAway);
+                        if (match.mvp && stats[match.mvp]) stats[match.mvp].mvpMatch += 1;
                     }
                 });
 
@@ -5492,7 +5496,11 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 if (!match) return false;
                 return Boolean(match.home || match.away || match.hScore !== null || match.aScore !== null ||
                     match.hScoreIda != null || match.aScoreIda != null || match.hScoreVuelta != null || match.aScoreVuelta != null ||
-                    (match.lineupHome && match.lineupHome.length) || (match.lineupAway && match.lineupAway.length));
+                    (match.lineupHome && match.lineupHome.length) || (match.lineupAway && match.lineupAway.length) ||
+                    Object.values(match.lineupLegs || {}).some(leg =>
+                        (Array.isArray(leg?.lineupHome) && leg.lineupHome.length) ||
+                        (Array.isArray(leg?.lineupAway) && leg.lineupAway.length)
+                    ));
             });
 
             if (hasBracketData) {
@@ -7489,8 +7497,25 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const stats = awardsEmptyStats();
             if (!bracket || typeof bracket !== 'object') return stats;
 
-            Object.values(bracket).forEach(match => {
-                if (!match || typeof match !== 'object' || !match.id) return;
+            getBracketMatchEntries(bracket).forEach(({match, isTwoLegged}) => {
+                if (!match) return;
+
+                if (isTwoLegged) {
+                    [
+                        { leg: 'ida', homeGoals: match.hScoreIda, awayGoals: match.aScoreIda },
+                        { leg: 'vuelta', homeGoals: match.hScoreVuelta, awayGoals: match.aScoreVuelta }
+                    ].forEach(({leg, homeGoals, awayGoals}) => {
+                        const lineupData = getBracketLineupLegData(match, leg);
+                        const completeScore = awardsCompletedScore(homeGoals) && awardsCompletedScore(awayGoals);
+                        awardsLineupStats(lineupData.lineupHome, playerId, stats, {
+                            cleanSheetCount: completeScore && awardsScoreIsZero(awayGoals) ? 1 : 0
+                        });
+                        awardsLineupStats(lineupData.lineupAway, playerId, stats, {
+                            cleanSheetCount: completeScore && awardsScoreIsZero(homeGoals) ? 1 : 0
+                        });
+                    });
+                    return;
+                }
 
                 awardsLineupStats(match.lineupHome, playerId, stats, {
                     cleanSheetCount: awardsBracketCleanSheets(match, 'home')
@@ -8385,31 +8410,38 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
             // Fase final: cada llave con alineaciones registradas se considera un enfrentamiento.
             if ((phase === 'todos' || phase === 'eliminatoria') && appState.bracket) {
-                getBracketMatchEntries(appState.bracket).forEach(({key, match, title, order}) => {
+                getBracketMatchEntries(appState.bracket).forEach(({key, match, title, order, isTwoLegged}) => {
                     if (!match || !match.home || !match.away) return;
-                    const p1Home = face2FacePlayerParticipated(match.lineupHome, player1Id);
-                    const p1Away = face2FacePlayerParticipated(match.lineupAway, player1Id);
-                    const p2Home = face2FacePlayerParticipated(match.lineupHome, player2Id);
-                    const p2Away = face2FacePlayerParticipated(match.lineupAway, player2Id);
-                    if (!((p1Home || p1Away) && (p2Home || p2Away))) return;
-                    if (p1Home === p2Home) return;
-
-                    const homeGoals = match.hScore;
-                    const awayGoals = match.aScore;
-                    if (homeGoals === null || awayGoals === null || homeGoals === '' || awayGoals === '' || homeGoals === undefined || awayGoals === undefined) return;
                     const home = appState.teams.find(t => t.id === match.home);
                     const away = appState.teams.find(t => t.id === match.away);
-                    matches.push({
-                        phase: 'eliminatoria',
-                        label: title,
-                        dateOrder: 100 + order,
-                        homeTeam: home,
-                        awayTeam: away,
-                        homeGoals: parseInt(homeGoals),
-                        awayGoals: parseInt(awayGoals),
-                        player1Home: p1Home,
-                        player2Home: p2Home,
-                        matchId: key
+                    const legs = isTwoLegged
+                        ? [
+                            { suffix: 'Ida', data: getBracketLineupLegData(match, 'ida'), homeGoals: match.hScoreIda, awayGoals: match.aScoreIda, index: 1 },
+                            { suffix: 'Vuelta', data: getBracketLineupLegData(match, 'vuelta'), homeGoals: match.hScoreVuelta, awayGoals: match.aScoreVuelta, index: 2 }
+                        ]
+                        : [{ suffix: '', data: match, homeGoals: match.hScore, awayGoals: match.aScore, index: 0 }];
+
+                    legs.forEach(leg => {
+                        const p1Home = face2FacePlayerParticipated(leg.data.lineupHome, player1Id);
+                        const p1Away = face2FacePlayerParticipated(leg.data.lineupAway, player1Id);
+                        const p2Home = face2FacePlayerParticipated(leg.data.lineupHome, player2Id);
+                        const p2Away = face2FacePlayerParticipated(leg.data.lineupAway, player2Id);
+                        if (!((p1Home || p1Away) && (p2Home || p2Away))) return;
+                        if (p1Home === p2Home) return;
+                        if (leg.homeGoals === null || leg.awayGoals === null || leg.homeGoals === '' || leg.awayGoals === '' || leg.homeGoals === undefined || leg.awayGoals === undefined) return;
+
+                        matches.push({
+                            phase: 'eliminatoria',
+                            label: leg.suffix ? `${title} · ${leg.suffix}` : title,
+                            dateOrder: 100 + order * 2 + leg.index,
+                            homeTeam: home,
+                            awayTeam: away,
+                            homeGoals: parseInt(leg.homeGoals),
+                            awayGoals: parseInt(leg.awayGoals),
+                            player1Home: p1Home,
+                            player2Home: p2Home,
+                            matchId: `${key}:${leg.suffix || 'single'}`
+                        });
                     });
                 });
             }
@@ -9306,14 +9338,21 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 const selectedBracket = edition?.data || null;
 
                 if (selectedBracket) {
-                    Object.values(selectedBracket).forEach(m => {
-                        if (m && typeof m === 'object' && m.id) {
-                            processLineup(m.lineupHome);
-                            processLineup(m.lineupAway);
+                    getBracketMatchEntries(selectedBracket).forEach(({match, isTwoLegged}) => {
+                        if (!match) return;
+                        if (isTwoLegged) {
+                            ['ida', 'vuelta'].forEach(leg => {
+                                const legData = getBracketLineupLegData(match, leg);
+                                processLineup(legData.lineupHome);
+                                processLineup(legData.lineupAway);
+                            });
 
-                            if (m.mvpIda && stats[m.mvpIda]) stats[m.mvpIda].mvpMatch += 1;
-                            if (m.mvpVuelta && stats[m.mvpVuelta]) stats[m.mvpVuelta].mvpMatch += 1;
-                            if (m.mvp && stats[m.mvp]) stats[m.mvp].mvpMatch += 1;
+                            if (match.mvpIda && stats[match.mvpIda]) stats[match.mvpIda].mvpMatch += 1;
+                            if (match.mvpVuelta && stats[match.mvpVuelta]) stats[match.mvpVuelta].mvpMatch += 1;
+                        } else {
+                            processLineup(match.lineupHome);
+                            processLineup(match.lineupAway);
+                            if (match.mvp && stats[match.mvp]) stats[match.mvp].mvpMatch += 1;
                         }
                     });
 
@@ -9735,6 +9774,9 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         let currentMatchId = null;
         let isBracketMatchLineup = false;
         let lineupDraftMatch = null;
+        let lineupDraftLegs = null;
+        let currentLineupLeg = 'ida';
+        let isTwoLeggedBracketLineup = false;
         let editingRosterPlayerIndex = null;
         const DEFAULT_LINEUP_FORMATIONS = [
             '4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3',
@@ -9745,7 +9787,11 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         ];
 
         window.closeModal = (id) => {
-            if (id === 'lineup-modal') lineupDraftMatch = null;
+            if (id === 'lineup-modal') {
+                lineupDraftMatch = null;
+                lineupDraftLegs = null;
+                isTwoLeggedBracketLineup = false;
+            }
             document.getElementById(id).classList.remove('active');
         };
 
@@ -10044,6 +10090,10 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                     getBracketMatchEntries(bracket).forEach(({ match }) => {
                         updateSubOut(match?.lineupHome);
                         updateSubOut(match?.lineupAway);
+                        Object.values(match?.lineupLegs || {}).forEach(leg => {
+                            updateSubOut(leg?.lineupHome);
+                            updateSubOut(leg?.lineupAway);
+                        });
                     });
                 });
             }
@@ -10154,22 +10204,65 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             if (document.getElementById('tab-club')?.classList.contains('active')) renderClubPage();
         };
 
-        window.openLineup = (matchId, isBracket = false) => {
-            currentMatchId = matchId;
-            isBracketMatchLineup = isBracket;
-            lineupDraftMatch = null;
+        function getBracketLineupLegData(match, leg) {
+            const savedLeg = match?.lineupLegs?.[leg];
+            const source = savedLeg && typeof savedLeg === 'object'
+                ? savedLeg
+                : leg === 'ida' ? match : null;
 
-            if (isBracket && !appState.bracket) appState.bracket = initDefaultBracket();
-            const sourceMatch = isBracket ? appState.bracket?.[matchId] : appState.matches.find(m => m.id === matchId);
-            if (!sourceMatch) return;
-            lineupDraftMatch = deepClone(sourceMatch);
-            const match = lineupDraftMatch;
+            return {
+                lineupHome: Array.isArray(source?.lineupHome) ? deepClone(source.lineupHome) : [],
+                lineupAway: Array.isArray(source?.lineupAway) ? deepClone(source.lineupAway) : [],
+                formationHome: source?.formationHome || '4-3-3',
+                formationAway: source?.formationAway || '4-3-3'
+            };
+        }
+
+        function getLineupDraftFields(match) {
+            return {
+                lineupHome: deepClone(match?.lineupHome || []),
+                lineupAway: deepClone(match?.lineupAway || []),
+                formationHome: match?.formationHome || '4-3-3',
+                formationAway: match?.formationAway || '4-3-3'
+            };
+        }
+
+        function prepareLineupDraft(match, legDraft = null) {
+            if (!match) return;
 
             // Las alineaciones son históricas: un traspaso posterior no debe
             // borrar ni ocultar a quien jugó este partido.
             hydrateHistoricalLineupSnapshots(match);
 
-            document.getElementById('lineup-modal')?.classList.add('active');
+            if (!match.lineupHome) match.lineupHome = [];
+            if (!match.lineupAway) match.lineupAway = [];
+            if (!match.formationHome) match.formationHome = '4-3-3';
+            if (!match.formationAway) match.formationAway = '4-3-3';
+
+            if (isAdmin) {
+                const hTeamId = isBracketMatchLineup ? match.home : match.homeId;
+                const aTeamId = isBracketMatchLineup ? match.away : match.awayId;
+                const homeTeam = appState.teams.find(team => team.id === hTeamId);
+                const awayTeam = appState.teams.find(team => team.id === aTeamId);
+
+                if (!hasSavedLineup(match.lineupHome) && homeTeam?.defaultLineup) {
+                    match.lineupHome = createMatchLineupFromDefault(homeTeam);
+                    match.formationHome = getDefaultFormation(homeTeam.defaultLineup);
+                }
+                if (!hasSavedLineup(match.lineupAway) && awayTeam?.defaultLineup) {
+                    match.lineupAway = createMatchLineupFromDefault(awayTeam);
+                    match.formationAway = getDefaultFormation(awayTeam.defaultLineup);
+                }
+            }
+
+            if (legDraft && !legDraft.baseline) {
+                legDraft.baseline = JSON.stringify(getLineupDraftFields(match));
+            }
+        }
+
+        function renderActiveLineupDraft() {
+            const match = lineupDraftMatch;
+            if (!match) return;
 
             const viewerContent = document.getElementById('lineup-viewer-content');
             const adminSections = document.querySelectorAll('#lineup-modal .lineup-admin-section');
@@ -10187,28 +10280,70 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             adminSections.forEach(el => el.style.display = '');
             if (modalTitle) modalTitle.textContent = 'Alineaciones y Estadísticas';
 
-            if (!match.lineupHome) match.lineupHome = [];
-            if (!match.lineupAway) match.lineupAway = [];
-            if (!match.formationHome) match.formationHome = '4-3-3';
-            if (!match.formationAway) match.formationAway = '4-3-3';
+            const legDraft = isTwoLeggedBracketLineup ? lineupDraftLegs?.[currentLineupLeg] : null;
+            prepareLineupDraft(match, legDraft);
 
             const hTeamId = isBracketMatchLineup ? match.home : match.homeId;
             const aTeamId = isBracketMatchLineup ? match.away : match.awayId;
-            const homeTeam = appState.teams.find(team => team.id === hTeamId);
-            const awayTeam = appState.teams.find(team => team.id === aTeamId);
-
-            if (!hasSavedLineup(match.lineupHome) && homeTeam?.defaultLineup) {
-                match.lineupHome = createMatchLineupFromDefault(homeTeam);
-                match.formationHome = getDefaultFormation(homeTeam.defaultLineup);
-            }
-            if (!hasSavedLineup(match.lineupAway) && awayTeam?.defaultLineup) {
-                match.lineupAway = createMatchLineupFromDefault(awayTeam);
-                match.formationAway = getDefaultFormation(awayTeam.defaultLineup);
-            }
-
             renderLineupEditor('home', hTeamId, match.lineupHome, match.formationHome);
             renderLineupEditor('away', aTeamId, match.lineupAway, match.formationAway);
             drawPitch(match);
+        }
+
+        window.changeLineupLeg = (leg) => {
+            if (!isTwoLeggedBracketLineup || !lineupDraftLegs || !['ida', 'vuelta'].includes(leg)) return;
+            if (leg === currentLineupLeg) return;
+
+            if (isAdmin) window.updatePitch();
+            currentLineupLeg = leg;
+            lineupDraftMatch = lineupDraftLegs[leg].match;
+
+            const selector = document.getElementById('lineup-leg-select');
+            if (selector) selector.value = leg;
+            renderActiveLineupDraft();
+        };
+
+        window.openLineup = (matchId, isBracket = false) => {
+            currentMatchId = matchId;
+            isBracketMatchLineup = isBracket;
+            lineupDraftMatch = null;
+            lineupDraftLegs = null;
+            currentLineupLeg = 'ida';
+            isTwoLeggedBracketLineup = false;
+
+            if (isBracket && !appState.bracket) appState.bracket = initDefaultBracket();
+            const sourceMatch = isBracket ? appState.bracket?.[matchId] : appState.matches.find(m => m.id === matchId);
+            if (!sourceMatch) return;
+
+            if (isBracket) {
+                isTwoLeggedBracketLineup = getBracketMatchEntries(appState.bracket)
+                    .some(entry => entry.key === matchId && entry.isTwoLegged);
+            }
+
+            if (isTwoLeggedBracketLineup) {
+                lineupDraftLegs = {};
+                ['ida', 'vuelta'].forEach(leg => {
+                    const match = {
+                        ...deepClone(sourceMatch),
+                        ...getBracketLineupLegData(sourceMatch, leg)
+                    };
+                    const legScoreSuffix = leg === 'ida' ? 'Ida' : 'Vuelta';
+                    match.hScore = sourceMatch[`hScore${legScoreSuffix}`] ?? null;
+                    match.aScore = sourceMatch[`aScore${legScoreSuffix}`] ?? null;
+                    lineupDraftLegs[leg] = { match, baseline: null, dirty: false };
+                });
+                lineupDraftMatch = lineupDraftLegs.ida.match;
+            } else {
+                lineupDraftMatch = deepClone(sourceMatch);
+            }
+
+            const selectorContainer = document.getElementById('lineup-leg-selector');
+            const selector = document.getElementById('lineup-leg-select');
+            if (selectorContainer) selectorContainer.style.display = isTwoLeggedBracketLineup ? 'flex' : 'none';
+            if (selector) selector.value = currentLineupLeg;
+
+            document.getElementById('lineup-modal')?.classList.add('active');
+            renderActiveLineupDraft();
         };
 
         function hasSavedLineup(lineup) {
@@ -10280,6 +10415,9 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             match[formationKey] = getDefaultFormation(team.defaultLineup);
             renderLineupEditor(side, teamId, match[lineupKey], match[formationKey]);
             window.updatePitch();
+            if (isTwoLeggedBracketLineup && lineupDraftLegs?.[currentLineupLeg]) {
+                lineupDraftLegs[currentLineupLeg].dirty = true;
+            }
         };
 
         function escapeLineupText(value) {
@@ -10906,10 +11044,15 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             if (homeFormation) match.formationHome = homeFormation.value;
             if (awayFormation) match.formationAway = awayFormation.value;
 
+            const activeLegDraft = isTwoLeggedBracketLineup ? lineupDraftLegs?.[currentLineupLeg] : null;
+            if (activeLegDraft?.baseline) {
+                activeLegDraft.dirty = JSON.stringify(getLineupDraftFields(match)) !== activeLegDraft.baseline;
+            }
+
             drawPitch(match);
         };
 
-        function commitBracketLineupToConfirmedSnapshot(matchId) {
+        function commitBracketLineupToConfirmedSnapshot(matchId, legsToCommit = null) {
             if (!appState || !matchId) return false;
 
             const edition = (appState.bracketEditions || []).find(
@@ -10924,10 +11067,27 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             );
             if (!committed?.data?.[matchId]) return false;
 
-            committed.data[matchId].lineupHome = deepClone(draftMatch.lineupHome || []);
-            committed.data[matchId].lineupAway = deepClone(draftMatch.lineupAway || []);
-            committed.data[matchId].formationHome = draftMatch.formationHome || '4-3-3';
-            committed.data[matchId].formationAway = draftMatch.formationAway || '4-3-3';
+            if (Array.isArray(legsToCommit)) {
+                legsToCommit.forEach(leg => {
+                    if (draftMatch.lineupLegs?.[leg]) {
+                        if (!committed.data[matchId].lineupLegs || typeof committed.data[matchId].lineupLegs !== 'object' ||
+                            Array.isArray(committed.data[matchId].lineupLegs)) {
+                            committed.data[matchId].lineupLegs = {};
+                        }
+                        committed.data[matchId].lineupLegs[leg] = deepClone(draftMatch.lineupLegs[leg]);
+                    } else if (committed.data[matchId].lineupLegs) {
+                        delete committed.data[matchId].lineupLegs[leg];
+                        if (!Object.keys(committed.data[matchId].lineupLegs).length) {
+                            delete committed.data[matchId].lineupLegs;
+                        }
+                    }
+                });
+            } else {
+                committed.data[matchId].lineupHome = deepClone(draftMatch.lineupHome || []);
+                committed.data[matchId].lineupAway = deepClone(draftMatch.lineupAway || []);
+                committed.data[matchId].formationHome = draftMatch.formationHome || '4-3-3';
+                committed.data[matchId].formationAway = draftMatch.formationAway || '4-3-3';
+            }
 
             setCommittedBracketSnapshot(appState, edition, committed);
             return true;
@@ -10944,6 +11104,41 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 return;
             }
             hydrateHistoricalLineupSnapshots(lineupDraftMatch);
+
+            if (isBracketMatchLineup && isTwoLeggedBracketLineup) {
+                const legsToCommit = ['ida', 'vuelta'].filter(leg => lineupDraftLegs[leg].dirty);
+                if (!legsToCommit.length) {
+                    closeModal('lineup-modal');
+                    showToast('No hay cambios de alineación para guardar');
+                    return;
+                }
+                const hadLineupLegs = Object.prototype.hasOwnProperty.call(sourceMatch, 'lineupLegs');
+                const previousLineupLegs = hadLineupLegs ? deepClone(sourceMatch.lineupLegs) : undefined;
+
+                sourceMatch.lineupLegs = sourceMatch.lineupLegs && typeof sourceMatch.lineupLegs === 'object' &&
+                    !Array.isArray(sourceMatch.lineupLegs)
+                    ? sourceMatch.lineupLegs
+                    : {};
+                legsToCommit.forEach(leg => {
+                    sourceMatch.lineupLegs[leg] = getLineupDraftFields(lineupDraftLegs[leg].match);
+                });
+
+                commitBracketLineupToConfirmedSnapshot(currentMatchId, legsToCommit);
+                const saved = await saveToSupabase();
+
+                if (!saved) {
+                    if (hadLineupLegs) sourceMatch.lineupLegs = previousLineupLegs;
+                    else delete sourceMatch.lineupLegs;
+                    commitBracketLineupToConfirmedSnapshot(currentMatchId, legsToCommit);
+                    showToast("No se pudo guardar la alineación");
+                    return;
+                }
+
+                closeModal('lineup-modal');
+                showToast("Alineación guardada. Los demás cambios de la eliminatoria siguen pendientes.");
+                renderStats();
+                return;
+            }
 
             const lineupFields = ['lineupHome', 'lineupAway', 'formationHome', 'formationAway'];
             const previousLineupFields = {};
