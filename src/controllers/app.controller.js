@@ -9734,9 +9734,20 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         let currentTeamId = null;
         let currentMatchId = null;
         let isBracketMatchLineup = false;
+        let lineupDraftMatch = null;
         let editingRosterPlayerIndex = null;
+        const DEFAULT_LINEUP_FORMATIONS = [
+            '4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3',
+            '4-5-1', '4-1-3-2', '5-3-2', '5-4-1'
+        ];
+        const DEFAULT_LINEUP_POSITIONS = [
+            'POR', 'DEF', 'LI', 'LD', 'MCD', 'MI', 'MC', 'MD', 'MCO', 'DC', 'EI', 'ED'
+        ];
 
-        window.closeModal = (id) => document.getElementById(id).classList.remove('active');
+        window.closeModal = (id) => {
+            if (id === 'lineup-modal') lineupDraftMatch = null;
+            document.getElementById(id).classList.remove('active');
+        };
 
         window.openRoster = (teamId) => {
             currentTeamId = teamId;
@@ -9746,6 +9757,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             document.getElementById('roster-team-name').textContent = `Plantilla: ${team.name}`;
             document.getElementById('roster-modal').classList.add('active');
             renderPlayersList();
+            renderDefaultLineupEditor();
         };
 
         function escapeRosterAttribute(value) {
@@ -9755,6 +9767,160 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;');
         }
+
+        function renderDefaultLineupEditor() {
+            const team = appState.teams.find(t => t.id === currentTeamId);
+            const container = document.getElementById('default-lineup-editor');
+            if (!team || !container) return;
+
+            const base = team.defaultLineup && typeof team.defaultLineup === 'object'
+                ? team.defaultLineup
+                : {};
+            const starters = Array.isArray(base.starters) ? base.starters : [];
+            const substitutes = Array.isArray(base.substitutes) ? base.substitutes : [];
+            const formation = DEFAULT_LINEUP_FORMATIONS.includes(base.formation)
+                ? base.formation
+                : '4-3-3';
+            const playerOptions = (selectedId) => `
+                <option value="">-- Vacío --</option>
+                ${(team.players || []).map(player => `
+                    <option value="${escapeRosterAttribute(player.id)}" ${player.id === selectedId ? 'selected' : ''}>
+                        ${escapeRosterAttribute(`${player.num || ''} ${player.name}`.trim())}
+                    </option>
+                `).join('')}`;
+            const formationOptions = DEFAULT_LINEUP_FORMATIONS.map(value =>
+                `<option value="${value}" ${formation === value ? 'selected' : ''}>${value}</option>`
+            ).join('');
+            const positionOptions = (selectedPosition) => `
+                <option value="">Pos.</option>
+                ${DEFAULT_LINEUP_POSITIONS.map(value =>
+                    `<option value="${value}" ${selectedPosition === value ? 'selected' : ''}>${value}</option>`
+                ).join('')}`;
+
+            const starterRows = Array.from({ length: 11 }, (_, index) => {
+                const starter = starters[index] || {};
+                const currentPlayerExists = (team.players || []).some(player => player.id === starter.playerId);
+                return `
+                    <div class="grid grid-cols-[minmax(0,1fr)_70px] gap-2">
+                        <select data-default-starter="${index}" class="min-w-0 border rounded px-2 py-1.5 text-xs">
+                            ${playerOptions(currentPlayerExists ? starter.playerId : '')}
+                        </select>
+                        <select data-default-position="${index}" class="border rounded px-1 py-1.5 text-xs">
+                            ${positionOptions(DEFAULT_LINEUP_POSITIONS.includes(starter.position) ? starter.position : '')}
+                        </select>
+                    </div>`;
+            }).join('');
+            const substituteRows = Array.from({ length: 6 }, (_, index) => {
+                const substitute = substitutes[index] || {};
+                const currentPlayerExists = (team.players || []).some(player => player.id === substitute.playerId);
+                return `
+                    <select data-default-substitute="${index}" class="w-full min-w-0 border rounded px-2 py-1.5 text-xs">
+                        ${playerOptions(currentPlayerExists ? substitute.playerId : '')}
+                    </select>`;
+            }).join('');
+
+            container.innerHTML = `
+                <section class="rounded-lg border border-indigo-200 bg-indigo-50 p-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div>
+                            <h4 class="text-sm font-bold text-indigo-950">Alineación base / 11 titular por defecto</h4>
+                            <p class="text-[11px] text-slate-600">Opcional · se usa solo al abrir partidos sin alineación guardada.</p>
+                        </div>
+                        <select id="default-lineup-formation" class="border border-indigo-200 rounded-md bg-white px-2 py-1.5 text-xs font-semibold">
+                            ${formationOptions}
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <h5 class="text-[11px] font-bold uppercase text-slate-500 mb-1">Titulares (hasta 11)</h5>
+                            <div class="space-y-1.5">${starterRows}</div>
+                        </div>
+                        <div>
+                            <h5 class="text-[11px] font-bold uppercase text-slate-500 mb-1">Suplentes (hasta 6)</h5>
+                            <div class="space-y-1.5">${substituteRows}</div>
+                        </div>
+                    </div>
+                    <div class="flex justify-end gap-2 mt-3">
+                        <button type="button" onclick="clearDefaultLineup()" class="px-3 py-1.5 rounded-md bg-white border border-slate-300 text-slate-600 text-xs font-semibold hover:bg-slate-100">Quitar 11 base</button>
+                        <button type="button" onclick="saveDefaultLineup()" class="px-3 py-1.5 rounded-md bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">
+                            <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar 11 base
+                        </button>
+                    </div>
+                </section>`;
+        }
+
+        window.saveDefaultLineup = async () => {
+            if (!adminActionAllowed()) return;
+            const team = appState.teams.find(t => t.id === currentTeamId);
+            if (!team) return;
+
+            const starters = [];
+            for (let index = 0; index < 11; index += 1) {
+                const playerId = document.querySelector(`[data-default-starter="${index}"]`)?.value || '';
+                const position = document.querySelector(`[data-default-position="${index}"]`)?.value || '';
+                if (!playerId) continue;
+                if (!DEFAULT_LINEUP_POSITIONS.includes(position)) {
+                    showToast('Selecciona una posición para cada titular');
+                    document.querySelector(`[data-default-position="${index}"]`)?.focus();
+                    return;
+                }
+                starters.push({ playerId, position });
+            }
+
+            const substitutes = [];
+            for (let index = 0; index < 6; index += 1) {
+                const playerId = document.querySelector(`[data-default-substitute="${index}"]`)?.value || '';
+                if (playerId) substitutes.push({ playerId });
+            }
+
+            if (!starters.length && !substitutes.length) {
+                const previousDefaultLineup = team.defaultLineup;
+                delete team.defaultLineup;
+                const saved = await saveToSupabase();
+                if (!saved) {
+                    if (previousDefaultLineup !== undefined) team.defaultLineup = previousDefaultLineup;
+                    showToast('No se pudo quitar la alineación base');
+                    return;
+                }
+                renderDefaultLineupEditor();
+                showToast('Alineación base eliminada');
+                return;
+            }
+
+            const previousDefaultLineup = team.defaultLineup;
+            team.defaultLineup = {
+                formation: DEFAULT_LINEUP_FORMATIONS.includes(document.getElementById('default-lineup-formation')?.value)
+                    ? document.getElementById('default-lineup-formation').value
+                    : '4-3-3',
+                starters,
+                substitutes
+            };
+
+            const saved = await saveToSupabase();
+            if (!saved) {
+                if (previousDefaultLineup === undefined) delete team.defaultLineup;
+                else team.defaultLineup = previousDefaultLineup;
+                showToast('No se pudo guardar la alineación base');
+                return;
+            }
+            showToast('Alineación base guardada');
+        };
+
+        window.clearDefaultLineup = async () => {
+            if (!adminActionAllowed()) return;
+            const team = appState.teams.find(t => t.id === currentTeamId);
+            if (!team) return;
+            const previousDefaultLineup = team.defaultLineup;
+            delete team.defaultLineup;
+            const saved = await saveToSupabase();
+            if (!saved) {
+                if (previousDefaultLineup !== undefined) team.defaultLineup = previousDefaultLineup;
+                showToast('No se pudo quitar la alineación base');
+                return;
+            }
+            renderDefaultLineupEditor();
+            showToast('Alineación base eliminada');
+        };
 
         function renderPlayersList() {
             const team = appState.teams.find(t => t.id === currentTeamId);
@@ -9885,6 +10051,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             editingRosterPlayerIndex = null;
             await saveToSupabase();
             renderPlayersList();
+            renderDefaultLineupEditor();
             renderStats();
             if (document.getElementById('tab-club')?.classList.contains('active')) renderClubPage();
             showToast('Jugador actualizado');
@@ -9951,6 +10118,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
                     await saveToSupabase();
                     renderPlayersList();
+                    renderDefaultLineupEditor();
                     renderStats();
                     if (document.getElementById('tab-club')?.classList.contains('active')) renderClubPage();
                     showToast(`${name} movido a ${team.name} conservando su ficha`);
@@ -9970,6 +10138,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             document.getElementById('new-player-img').value = '';
 
             renderPlayersList();
+            renderDefaultLineupEditor();
             await saveToSupabase();
         };
 
@@ -9979,6 +10148,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             team.players.splice(index, 1);
             editingRosterPlayerIndex = null;
             renderPlayersList();
+            renderDefaultLineupEditor();
             await saveToSupabase();
             renderStats();
             if (document.getElementById('tab-club')?.classList.contains('active')) renderClubPage();
@@ -9987,10 +10157,13 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         window.openLineup = (matchId, isBracket = false) => {
             currentMatchId = matchId;
             isBracketMatchLineup = isBracket;
+            lineupDraftMatch = null;
 
             if (isBracket && !appState.bracket) appState.bracket = initDefaultBracket();
-            const match = isBracket ? appState.bracket?.[matchId] : appState.matches.find(m => m.id === matchId);
-            if (!match) return;
+            const sourceMatch = isBracket ? appState.bracket?.[matchId] : appState.matches.find(m => m.id === matchId);
+            if (!sourceMatch) return;
+            lineupDraftMatch = deepClone(sourceMatch);
+            const match = lineupDraftMatch;
 
             // Las alineaciones son históricas: un traspaso posterior no debe
             // borrar ni ocultar a quien jugó este partido.
@@ -10021,10 +10194,92 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
             const hTeamId = isBracketMatchLineup ? match.home : match.homeId;
             const aTeamId = isBracketMatchLineup ? match.away : match.awayId;
+            const homeTeam = appState.teams.find(team => team.id === hTeamId);
+            const awayTeam = appState.teams.find(team => team.id === aTeamId);
+
+            if (!hasSavedLineup(match.lineupHome) && homeTeam?.defaultLineup) {
+                match.lineupHome = createMatchLineupFromDefault(homeTeam);
+                match.formationHome = getDefaultFormation(homeTeam.defaultLineup);
+            }
+            if (!hasSavedLineup(match.lineupAway) && awayTeam?.defaultLineup) {
+                match.lineupAway = createMatchLineupFromDefault(awayTeam);
+                match.formationAway = getDefaultFormation(awayTeam.defaultLineup);
+            }
 
             renderLineupEditor('home', hTeamId, match.lineupHome, match.formationHome);
             renderLineupEditor('away', aTeamId, match.lineupAway, match.formationAway);
             drawPitch(match);
+        };
+
+        function hasSavedLineup(lineup) {
+            return Array.isArray(lineup) && lineup.some(entry => !!entry?.id);
+        }
+
+        function getDefaultFormation(defaultLineup) {
+            return DEFAULT_LINEUP_FORMATIONS.includes(defaultLineup?.formation)
+                ? defaultLineup.formation
+                : '4-3-3';
+        }
+
+        function createEmptyMatchLineupEntry() {
+            return {
+                id: '',
+                pos: '0',
+                rating: '',
+                minute: '',
+                subOut: '',
+                goals: '',
+                assists: '',
+                yellows: '',
+                reds: '',
+                offsetX: 0,
+                offsetY: 0
+            };
+        }
+
+        function createMatchLineupFromDefault(team) {
+            const base = team?.defaultLineup || {};
+            const starters = Array.isArray(base.starters) ? base.starters : [];
+            const substitutes = Array.isArray(base.substitutes) ? base.substitutes : [];
+            const rosterIds = new Set((team?.players || []).map(player => player.id));
+            const lineup = Array.from({ length: 17 }, createEmptyMatchLineupEntry);
+
+            starters.slice(0, 11).forEach((starter, index) => {
+                if (!starter?.playerId || !rosterIds.has(starter.playerId)) return;
+                lineup[index] = {
+                    ...lineup[index],
+                    id: starter.playerId,
+                    pos: DEFAULT_LINEUP_POSITIONS.includes(starter.position) ? starter.position : '0'
+                };
+            });
+            substitutes.slice(0, 6).forEach((substitute, index) => {
+                if (!substitute?.playerId || !rosterIds.has(substitute.playerId)) return;
+                lineup[index + 11] = { ...lineup[index + 11], id: substitute.playerId };
+            });
+
+            return lineup;
+        }
+
+        window.loadDefaultLineup = (side) => {
+            if (side !== 'home' && side !== 'away') return;
+            const match = lineupDraftMatch;
+            if (!match) return;
+
+            const teamId = isBracketMatchLineup
+                ? (side === 'home' ? match.home : match.away)
+                : (side === 'home' ? match.homeId : match.awayId);
+            const team = appState.teams.find(item => item.id === teamId);
+            if (!team?.defaultLineup) {
+                showToast('Este equipo no tiene una alineación base configurada');
+                return;
+            }
+
+            const lineupKey = side === 'home' ? 'lineupHome' : 'lineupAway';
+            const formationKey = side === 'home' ? 'formationHome' : 'formationAway';
+            match[lineupKey] = createMatchLineupFromDefault(team);
+            match[formationKey] = getDefaultFormation(team.defaultLineup);
+            renderLineupEditor(side, teamId, match[lineupKey], match[formationKey]);
+            window.updatePitch();
         };
 
         function escapeLineupText(value) {
@@ -10492,8 +10747,11 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const team = appState.teams.find(t => t.id === teamId) || { players: [], name: 'Esperando rival...' };
             const rosterIds = new Set((team.players || []).map(player => player.id));
 
-            let html = `<div class="flex justify-between items-center mb-2 border-b border-slate-600 pb-1">
-                            <h4 class="font-bold truncate w-2/3">${escapeLineupText(team.name)}</h4>
+            const hasDefaultLineup = !!team.defaultLineup;
+            let html = `<div class="flex justify-between items-center gap-2 mb-2 border-b border-slate-600 pb-1">
+                            <h4 class="font-bold truncate flex-1 min-w-0">${escapeLineupText(team.name)}</h4>
+                            <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="loadDefaultLineup('${side}')" ${hasDefaultLineup ? '' : 'disabled'} class="rounded px-1.5 py-1 text-[9px] sm:px-2 sm:text-[10px] font-bold whitespace-nowrap ${hasDefaultLineup ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'bg-slate-700 text-slate-400 cursor-not-allowed'}">Cargar 11 base</button>
                             <select class="bg-slate-900 border border-slate-600 rounded text-xs text-white p-1 formation-select" data-side="${side}" onchange="updatePitch()">
                                 <option value="4-3-3" ${currentFormation==='4-3-3'?'selected':''}>4-3-3</option><option value="4-4-2" ${currentFormation==='4-4-2'?'selected':''}>4-4-2</option>
                                 <option value="4-2-3-1" ${currentFormation==='4-2-3-1'?'selected':''}>4-2-3-1</option><option value="3-5-2" ${currentFormation==='3-5-2'?'selected':''}>3-5-2</option>
@@ -10501,6 +10759,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                                 <option value="4-1-3-2" ${currentFormation==='4-1-3-2'?'selected':''}>4-1-3-2</option><option value="5-3-2" ${currentFormation==='5-3-2'?'selected':''}>5-3-2</option>
                                 <option value="5-4-1" ${currentFormation==='5-4-1'?'selected':''}>5-4-1</option>
                             </select>
+                            </div>
                         </div>
                         <div class="flex gap-1 text-[8px] sm:text-[9px] font-bold text-slate-400 mb-1">
                             <div class="w-[20%]">JUGADOR (11 Tit + 6 Sup)</div><div class="w-[9%]">POS</div><div class="w-[8%]">NOTA</div><div class="w-[8%]">MIN</div><div class="w-[15%]">SALE</div><div class="w-[10%]">GOL</div><div class="w-[10%]">ASI</div><div class="w-[10%]">TA</div><div class="w-[10%]">TR</div>
@@ -10571,10 +10830,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         }
 
         window.updatePitch = () => {
-            let match = isBracketMatchLineup
-                ? appState.bracket[currentMatchId]
-                : appState.matches.find(m => m.id === currentMatchId);
-
+            const match = lineupDraftMatch;
             if (!match) return;
 
             const hTeamId = isBracketMatchLineup ? match.home : match.homeId;
@@ -10680,10 +10936,21 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         window.saveAndCloseLineup = async () => {
             window.updatePitch();
 
-            const currentMatch = isBracketMatchLineup
+            const sourceMatch = isBracketMatchLineup
                 ? appState.bracket?.[currentMatchId]
                 : appState.matches.find(match => match.id === currentMatchId);
-            hydrateHistoricalLineupSnapshots(currentMatch);
+            if (!sourceMatch || !lineupDraftMatch) {
+                showToast('No se encontró el borrador de la alineación');
+                return;
+            }
+            hydrateHistoricalLineupSnapshots(lineupDraftMatch);
+
+            const lineupFields = ['lineupHome', 'lineupAway', 'formationHome', 'formationAway'];
+            const previousLineupFields = {};
+            lineupFields.forEach(field => {
+                previousLineupFields[field] = sourceMatch[field];
+                sourceMatch[field] = deepClone(lineupDraftMatch[field]);
+            });
 
             if (isBracketMatchLineup) {
                 // El botón del modal guarda solo la alineación del partido.
@@ -10692,6 +10959,11 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 const saved = await saveToSupabase();
 
                 if (!saved) {
+                    lineupFields.forEach(field => {
+                        if (previousLineupFields[field] === undefined) delete sourceMatch[field];
+                        else sourceMatch[field] = previousLineupFields[field];
+                    });
+                    commitBracketLineupToConfirmedSnapshot(currentMatchId);
                     showToast("No se pudo guardar la alineación");
                     return;
                 }
@@ -10702,7 +10974,15 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 return;
             }
 
-            await saveToSupabase();
+            const saved = await saveToSupabase();
+            if (!saved) {
+                lineupFields.forEach(field => {
+                    if (previousLineupFields[field] === undefined) delete sourceMatch[field];
+                    else sourceMatch[field] = previousLineupFields[field];
+                });
+                showToast("No se pudo guardar la alineación");
+                return;
+            }
             closeModal('lineup-modal');
             showToast("Alineaciones y estadísticas guardadas");
             renderStats(); 
@@ -10757,12 +11037,14 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                     const id = activeDragElement.dataset.id;
                     const side = activeDragElement.dataset.side;
                     if(id && side) {
-                        let match = isBracketMatchLineup ? appState.bracket[currentMatchId] : appState.matches.find(m => m.id === currentMatchId);
-                        const lineup = side === 'home' ? match.lineupHome : match.lineupAway;
-                        const playerEntry = lineup.find(p => p.id === id);
-                        if(playerEntry) {
-                            playerEntry.offsetX = dragCurrentX;
-                            playerEntry.offsetY = dragCurrentY;
+                        const match = lineupDraftMatch;
+                        if (match) {
+                            const lineup = side === 'home' ? match.lineupHome : match.lineupAway;
+                            const playerEntry = lineup.find(p => p.id === id);
+                            if(playerEntry) {
+                                playerEntry.offsetX = dragCurrentX;
+                                playerEntry.offsetY = dragCurrentY;
+                            }
                         }
                     }
                     activeDragElement = null;
