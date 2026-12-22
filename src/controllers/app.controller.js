@@ -5339,6 +5339,8 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 });
             });
 
+            syncRegularSemifinalWinnerSlots(bracket);
+
             return bracket;
         }
 
@@ -5500,6 +5502,44 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                     match.propagatedWinner = null;
                 }
             });
+        }
+
+        function syncRegularSemifinalWinnerSlots(bracket = appState?.bracket) {
+            if (!bracket || getBracketFormat(bracket) === PRELIMINARY_BRACKET_FORMAT || !bracket.final) return [];
+
+            const changedSlots = [];
+            [['sf1', 'home'], ['sf2', 'away']].forEach(([semifinalId, finalSlot]) => {
+                const winner = getCompletedTwoLeggedWinner(bracket[semifinalId]);
+                if (winner && bracket.final[finalSlot] !== winner) {
+                    bracket.final[finalSlot] = winner;
+                    changedSlots.push(finalSlot);
+                }
+            });
+            return changedSlots;
+        }
+
+        function updateBracketFinalSlotDisplay(slot) {
+            const select = document.querySelector(`[data-bracket-id="final"][data-type="${slot}-id"]`);
+            if (!select) return;
+
+            const teamId = appState?.bracket?.final?.[slot];
+            select.value = teamId || '';
+            const team = appState?.teams?.find(candidate => candidate.id === teamId);
+            if (!team) return;
+
+            const row = select.closest('.bracket-team');
+            if (!row) return;
+
+            let image = row.querySelector('img');
+            if (!image) {
+                image = document.createElement('img');
+                image.className = 'w-5 h-5 rounded-full mr-2 object-contain bg-white';
+                const placeholder = row.querySelector('div.w-5.h-5');
+                if (placeholder) placeholder.replaceWith(image);
+                else row.insertBefore(image, select);
+            }
+            image.src = team.logo;
+            image.alt = team.name || '';
         }
 
         function getSeedOrder(teamCount) {
@@ -5835,6 +5875,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const targetBefore = getPreliminaryTargetSnapshot(match);
 
             syncPreliminaryWinnerSlots(appState.bracket);
+            syncRegularSemifinalWinnerSlots(appState.bracket).forEach(updateBracketFinalSlotDisplay);
 
             // Actualización visual local: NO reconstruye la llave que el usuario
             // está editando, por lo que no puede restaurar otros inputs.
@@ -5890,6 +5931,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 // cambian escudo, lista de MVP y alineación.
                 const nextMatchId = match.next || null;
                 syncPreliminaryWinnerSlots(appState.bracket);
+                syncRegularSemifinalWinnerSlots(appState.bracket).forEach(updateBracketFinalSlotDisplay);
                 refreshBracketMatchCard(matchId);
 
                 if (nextMatchId && appState.bracket[nextMatchId]) {
@@ -6108,6 +6150,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             // el ganador ocupa automáticamente su cupo de cuartos.
             // Si el admin cambió ese cupo manualmente, no se sobrescribe.
             syncPreliminaryWinnerSlots(appState.bracket);
+            syncRegularSemifinalWinnerSlots(appState.bracket).forEach(updateBracketFinalSlotDisplay);
 
             const activeElement = document.activeElement;
             const activeDataId = activeElement?.dataset?.bracketId;
