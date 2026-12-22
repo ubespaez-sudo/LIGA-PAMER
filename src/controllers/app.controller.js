@@ -5314,6 +5314,15 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 if (!match || typeof match !== 'object') return;
 
                 ['home', 'away'].forEach(side => {
+                    const sideValue = match[side];
+                    if (sideValue && typeof sideValue === 'object') {
+                        const nestedId = sideValue.teamId ?? sideValue.id;
+                        if (nestedId !== undefined && nestedId !== null && nestedId !== '') {
+                            match[`${side}Team`] ??= sideValue;
+                            match[side] = nestedId;
+                        }
+                        return;
+                    }
                     if (match[side] !== undefined) return;
 
                     const team = match[`${side}Team`];
@@ -5720,7 +5729,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
             const isFinal = entry.roundName === 'Final';
             const title = isFinal ? 'FINAL' : entry.title;
-            const matchHtml = createBracketMatch(appState.bracket[matchId], title, entry.isTwoLegged);
+            const matchHtml = createBracketMatch(appState.bracket[matchId], title, entry.isTwoLegged, matchId);
 
             if (isFinal) {
                 renderBracket();
@@ -5894,7 +5903,8 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             scheduleBracketSave();
         };
 
-        function createBracketMatch(matchData, title, isTwoLegged = false) {
+        function createBracketMatch(matchData, title, isTwoLegged = false, matchId = matchData.id) {
+            matchData = { ...matchData, id: matchId || matchData.id };
             const homeTeam = appState.teams.find(t => t.id === matchData.home);
             const awayTeam = appState.teams.find(t => t.id === matchData.away);
             const hG = matchData.hScore !== null ? parseInt(matchData.hScore) : -1;
@@ -6028,7 +6038,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 const isFinal = round.name === 'Final';
                 const matchesHtml = round.keys.map((key, index) => {
                     const title = isFinal ? 'FINAL' : `${round.name} ${index + 1}`;
-                    const matchHtml = createBracketMatch(b[key], title, round.twoLegged);
+                    const matchHtml = createBracketMatch(b[key], title, round.twoLegged, key);
                     if (isFinal) return `<div data-bracket-card="${key}"><div class="text-center mb-2">${trophyImg}</div>${matchHtml}${tournamentMvpBlock}</div>`;
                     return `<div data-bracket-card="${key}">${matchHtml}</div>`;
                 }).join('');
