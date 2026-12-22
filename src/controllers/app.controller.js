@@ -5310,6 +5310,26 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 }
             }
 
+            getBracketMatchEntries(bracket).forEach(({ match }) => {
+                if (!match || typeof match !== 'object') return;
+
+                ['home', 'away'].forEach(side => {
+                    if (match[side] !== undefined) return;
+
+                    const team = match[`${side}Team`];
+                    const alternateId = [
+                        match[`${side}TeamId`],
+                        match[`${side}Id`],
+                        match[`${side}_team_id`],
+                        team,
+                        team?.teamId,
+                        team?.id
+                    ].find(value => value !== undefined && value !== null && value !== '');
+
+                    if (alternateId !== undefined) match[side] = alternateId;
+                });
+            });
+
             return bracket;
         }
 
@@ -5610,6 +5630,11 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             if (bracketTeamOptionsCache.has(cacheKey)) return bracketTeamOptionsCache.get(cacheKey);
 
             let options = `<option value="">-- Equipo --</option>`;
+            const selectedTeamExists = appState.teams.some(team => team.id === selectedId);
+            if (selectedId && !selectedTeamExists) {
+                const escapedId = escapeLineupText(selectedId);
+                options += `<option value="${escapedId}" selected>Equipo no disponible (${escapedId})</option>`;
+            }
             appState.teams.forEach(t => {
                 options += `<option value="${t.id}" ${t.id === selectedId ? 'selected' : ''}>${t.name}</option>`;
             });
@@ -5622,11 +5647,13 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             if (bracketMvpOptionsCache.has(cacheKey)) return bracketMvpOptionsCache.get(cacheKey);
 
             let options = `<option value="">- ${defaultText} -</option>`;
+            let selectedMvpExists = false;
             const addTeamPlayers = (teamId) => {
                 const team = appState.teams.find(t => t.id === teamId);
                 if (team && team.players && team.players.length > 0) {
                     options += `<optgroup label="${team.name}">`;
                     team.players.forEach(p => {
+                        if (p.id === selectedMvpId) selectedMvpExists = true;
                         options += `<option value="${p.id}" ${p.id === selectedMvpId ? 'selected' : ''}>${p.name}</option>`;
                     });
                     options += `</optgroup>`;
@@ -5634,6 +5661,10 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             };
             if(homeId) addTeamPlayers(homeId);
             if(awayId) addTeamPlayers(awayId);
+            if (selectedMvpId && !selectedMvpExists) {
+                const escapedId = escapeLineupText(selectedMvpId);
+                options += `<option value="${escapedId}" selected>Jugador no disponible (${escapedId})</option>`;
+            }
 
             bracketMvpOptionsCache.set(cacheKey, options);
             return options;
@@ -6034,34 +6065,14 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 rerender = false
             } = options;
 
-            const inputs = document.querySelectorAll('#bracket-container select, #bracket-container input');
+            const inputs = document.querySelectorAll('#bracket-container input');
 
             inputs.forEach(input => {
                 const id = input.dataset.bracketId;
                 const type = input.dataset.type;
                 if (!id || !type) return;
-                let val = input.value;
-
-                if (id === 'root' && type === 'tournamentMvp') {
-                    appState.bracket.tournamentMvp = val === "" ? null : val;
-                    return;
-                }
-
-                if(!appState.bracket[id]) return;
-
-                if(type.includes('Score') || type.includes('mvp')) {
-                    appState.bracket[id][type] = val === "" ? null : val;
-                } else if(type === 'home-id' || type === 'away-id') {
-                    const teamKey = type === 'home-id' ? 'home' : 'away';
-                    const lineupKey = type === 'home-id' ? 'lineupHome' : 'lineupAway';
-                    const cleanVal = val === "" ? null : val;
-
-                    if (appState.bracket[id][teamKey] !== cleanVal) {
-                        appState.bracket[id][teamKey] = cleanVal;
-                        appState.bracket[id][lineupKey] = [];
-                        appState.bracket[id][`formation${type === 'home-id' ? 'Home' : 'Away'}`] = '4-3-3';
-                    }
-                }
+                if (!type.includes('Score') || !appState.bracket[id]) return;
+                appState.bracket[id][type] = input.value === '' ? null : input.value;
             });
 
             Object.values(appState.bracket).forEach(match => {
