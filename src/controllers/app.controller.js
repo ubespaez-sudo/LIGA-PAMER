@@ -6366,7 +6366,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 'mvpVuelta'
             ];
             if (finalEntry?.isTwoLegged || legFields.some(field =>
-                Object.prototype.hasOwnProperty.call(finalEntry || {}, field)
+                Object.prototype.hasOwnProperty.call(finalEntry?.match || {}, field)
             )) {
                 fields.push(...legFields);
             }
@@ -11607,18 +11607,11 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 });
             }
 
-            if (document.querySelector('.bracket-input') && appState.bracket) {
-                const bracketWasDirty = isActiveBracketDirty();
-                const bracketBeforeCapture = JSON.stringify(appState.bracket);
+            if (document.querySelector('.bracket-input') && appState.bracket && isActiveBracketDirty()) {
                 window.autoSaveBracket({ persist: false, rerender: false });
-                const bracketChanged = JSON.stringify(appState.bracket) !== bracketBeforeCapture;
-                if (bracketWasDirty || bracketChanged) {
-                    syncActiveBracketEdition();
-                    commitActiveBracketSnapshot();
-                    needsSave = true;
-                } else {
-                    markActiveBracketClean();
-                }
+                syncActiveBracketEdition();
+                commitActiveBracketSnapshot();
+                needsSave = true;
             }
 
             if (needsSave) {
