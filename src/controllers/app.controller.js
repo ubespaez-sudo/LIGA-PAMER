@@ -1220,6 +1220,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         const pendingBracketFinalEdits = new Map();
         let bracketFinalEditRevision = 0;
         let isClearingActiveBracketFinal = false;
+        let bracketFinalClearRevision = 0;
 
         function getBracketSnapshotKey(leagueId, editionId) {
             return `${leagueId || ''}::${editionId || ''}`;
@@ -6237,6 +6238,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
         window.autoSaveBracket = async function(options = {}) {
             if (isApplyingRemoteState) return true;
+            if (isClearingActiveBracketFinal) return true;
             if(!appState.bracket) return;
 
             const {
@@ -6349,15 +6351,18 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
             const finalEntry = getBracketEntryById('final');
             const fields = ['hScore', 'aScore', 'mvp'];
-            if (finalEntry?.isTwoLegged) {
-                fields.push(
-                    'hScoreIda',
-                    'aScoreIda',
-                    'hScoreVuelta',
-                    'aScoreVuelta',
-                    'mvpIda',
-                    'mvpVuelta'
-                );
+            const legFields = [
+                'hScoreIda',
+                'aScoreIda',
+                'hScoreVuelta',
+                'aScoreVuelta',
+                'mvpIda',
+                'mvpVuelta'
+            ];
+            if (finalEntry?.isTwoLegged || legFields.some(field =>
+                Object.prototype.hasOwnProperty.call(finalEntry || {}, field)
+            )) {
+                fields.push(...legFields);
             }
 
             fields.forEach(field => {
@@ -6371,6 +6376,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             renderBracket();
 
             isClearingActiveBracketFinal = true;
+            bracketFinalClearRevision += 1;
             if (eliminationSwitchSaveTimer) {
                 clearTimeout(eliminationSwitchSaveTimer);
                 eliminationSwitchSaveTimer = null;
@@ -9352,6 +9358,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
             const dataToSave = getPersistableState();
             if (!dataToSave || !supabase) return false;
+            const finalClearRevision = bracketFinalClearRevision;
 
             const editedBracketFinals = getConfirmedBracketFinalEdits();
             const hasConfirmedFinalEdits = editedBracketFinals.length > 0;
@@ -9376,6 +9383,9 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             rememberLocalWriteSignature(signature);
 
             const writeOperation = async () => {
+                if (finalClearRevision !== bracketFinalClearRevision) {
+                    return true;
+                }
                 if (signature && signature === lastCloudSnapshotSignature && !hasConfirmedFinalEdits) {
                     return true;
                 }
@@ -11575,7 +11585,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         };
 
         window.savePendingData = function() {
-            if (isApplyingRemoteState || !isAdmin || !isAuthenticatedUser(currentUser?.id)) return;
+            if (isApplyingRemoteState || isClearingActiveBracketFinal || !isAdmin || !isAuthenticatedUser(currentUser?.id)) return;
             let needsSave = false;
             const teamInputs = document.querySelectorAll('input[id^="name-"]');
             if (teamInputs.length > 0) {
