@@ -128,7 +128,7 @@ function mergeIdentifiedArrays(base, local, server) {
     if (!baseItems || !localItems || !serverItems) {
         if (base.length === local.length && base.length === server.length) {
             return base.map((item, index) =>
-                mergeLocalChanges(item, local[index], server[index])
+                mergeLocalChangesCore(item, local[index], server[index])
             );
         }
         return cloneValue(local);
@@ -137,9 +137,9 @@ function mergeIdentifiedArrays(base, local, server) {
     const mergedItems = new Map();
     const ids = new Set([...serverItems.keys(), ...localItems.keys(), ...baseItems.keys()]);
     for (const id of ids) {
-        const merged = mergeLocalChanges(
+        const merged = mergeLocalChangesCore(
             baseItems.has(id) ? baseItems.get(id) : MISSING,
-            localItems.has(id) ? localItems.get(id) : MISSING,
+            localItems.get(id),
             serverItems.has(id) ? serverItems.get(id) : MISSING
         );
         if (merged !== MISSING) mergedItems.set(id, merged);
@@ -156,7 +156,7 @@ function mergeIdentifiedArrays(base, local, server) {
         .map(id => mergedItems.get(id));
 }
 
-function mergeLocalChanges(base, local, server) {
+function mergeLocalChangesCore(base, local, server) {
     if (valuesEqual(base, local)) return server === MISSING ? MISSING : cloneValue(server);
     if (local === MISSING) return MISSING;
     if (server === MISSING) return cloneValue(local);
@@ -179,7 +179,7 @@ function mergeLocalChanges(base, local, server) {
             if (valuesEqual(baseValue, localValue)) continue;
 
             const serverValue = Object.prototype.hasOwnProperty.call(server, key) ? server[key] : MISSING;
-            const mergedValue = mergeLocalChanges(baseValue, localValue, serverValue);
+            const mergedValue = mergeLocalChangesCore(baseValue, localValue, serverValue);
             if (mergedValue === MISSING) delete merged[key];
             else merged[key] = mergedValue;
         }
@@ -187,6 +187,42 @@ function mergeLocalChanges(base, local, server) {
     }
 
     return cloneValue(local);
+}
+
+function mergeLocalChanges(base, local, server, editedBracketFinals = []) {
+    const merged = mergeLocalChangesCore(base, local, server);
+    applyEditedBracketFinalFields(merged, local, editedBracketFinals);
+    return merged;
+}
+
+function applyEditedBracketFinalFields(merged, local, editedBracketFinals = []) {
+    if (!Array.isArray(editedBracketFinals)) return merged;
+
+    editedBracketFinals.forEach(({ leagueId, editionId, fields }) => {
+        if (!leagueId || !editionId || !Array.isArray(fields)) return;
+
+        const localLeague = local?.leagues?.find(league => league?.id === leagueId);
+        const mergedLeague = merged?.leagues?.find(league => league?.id === leagueId);
+        const localEdition = localLeague?.bracketEditions?.find(edition => edition?.id === editionId);
+        const mergedEdition = mergedLeague?.bracketEditions?.find(edition => edition?.id === editionId);
+        const localFinal = localEdition?.data?.final;
+        const mergedFinal = mergedEdition?.data?.final;
+        if (!localFinal || !mergedFinal) return;
+
+        const applyFields = target => {
+            fields.forEach(field => {
+                if (Object.prototype.hasOwnProperty.call(localFinal, field)) {
+                    target[field] = cloneValue(localFinal[field]);
+                } else {
+                    delete target[field];
+                }
+            });
+        };
+        applyFields(mergedFinal);
+        if (mergedLeague.activeBracketId === editionId && mergedLeague.bracket?.final) {
+            applyFields(mergedLeague.bracket.final);
+        }
+    });
 }
 
 function mergeRemoteState(server, local) {
@@ -220,11 +256,11 @@ function mergeRemoteState(server, local) {
     return cloneValue(server);
 }
 
-export function mergeLeagueDataStates(base, local, server) {
-    return mergeLocalChanges(base, local, server);
+export function mergeLeagueDataStates(base, local, server, editedBracketFinals = []) {
+    return mergeLocalChanges(base, local, server, editedBracketFinals);
 }
 
-export function saveLeagueData(client, state, baseState = null) {
+export function saveLeagueData(client, state, baseState = null, options = {}) {
     if (!client) throw new Error('Supabase no está configurado.');
     if (!state) throw new Error('No hay datos para guardar.');
 
@@ -234,9 +270,12 @@ export function saveLeagueData(client, state, baseState = null) {
         const currentState = await readLeagueData(client);
         const mergedState = currentState
             ? (baseState
-                ? mergeLocalChanges(baseState, state, currentState)
+                ? mergeLocalChanges(baseState, state, currentState, options.editedBracketFinals)
                 : mergeRemoteState(currentState, state))
             : cloneValue(state);
+        if (currentState && !baseState) {
+            applyEditedBracketFinalFields(mergedState, state, options.editedBracketFinals);
+        }
 
         const { error } = await client
             .from(TABLE_NAME)

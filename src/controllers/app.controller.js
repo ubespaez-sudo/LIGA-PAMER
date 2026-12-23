@@ -1217,6 +1217,8 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
         const committedBracketSnapshots = new Map();
         const dirtyBracketEditions = new Set();
+        const pendingBracketFinalEdits = new Map();
+        let bracketFinalEditRevision = 0;
 
         function getBracketSnapshotKey(leagueId, editionId) {
             return `${leagueId || ''}::${editionId || ''}`;
@@ -1225,6 +1227,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         function resetCommittedBracketSnapshots() {
             committedBracketSnapshots.clear();
             dirtyBracketEditions.clear();
+            pendingBracketFinalEdits.clear();
         }
 
         function buildBracketCommittedSnapshot(edition, bracketData = null) {
@@ -1252,7 +1255,8 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             return {
                 format,
                 initialTies,
-                data
+                data,
+                editedFinalFields: []
             };
         }
 
@@ -1310,9 +1314,61 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 : null;
 
             const snapshot = buildBracketCommittedSnapshot(edition, appState.bracket);
+            const pendingFinalFields = pendingBracketFinalEdits.get(key) || new Map();
+            snapshot.editedFinalFields = [
+                ...new Set([
+                    ...(previous?.editedFinalFields || []),
+                    ...pendingFinalFields.keys()
+                ])
+            ];
             committedBracketSnapshots.set(key, snapshot);
 
             return { key, previous, editionId: edition.id };
+        }
+
+        function markActiveBracketFinalFieldEdited(field) {
+            if (!appState?.id || !appState?.activeBracketId || !field) return;
+            const key = getBracketSnapshotKey(appState.id, appState.activeBracketId);
+            if (!pendingBracketFinalEdits.has(key)) {
+                pendingBracketFinalEdits.set(key, new Map());
+            }
+            pendingBracketFinalEdits.get(key).set(field, ++bracketFinalEditRevision);
+        }
+
+        function getConfirmedBracketFinalEdits() {
+            const edits = [];
+            (rootState?.leagues || []).forEach(league => {
+                (league.bracketEditions || []).forEach(edition => {
+                    const snapshot = getCommittedBracketSnapshot(league, edition);
+                    if (!snapshot?.editedFinalFields?.length) return;
+                    edits.push({
+                        leagueId: league.id,
+                        editionId: edition.id,
+                        fields: [...snapshot.editedFinalFields],
+                        revisions: Object.fromEntries(
+                            (pendingBracketFinalEdits.get(getBracketSnapshotKey(league.id, edition.id)) || new Map())
+                                .entries()
+                        )
+                    });
+                });
+            });
+            return edits;
+        }
+
+        function clearConfirmedBracketFinalEdits(edits) {
+            edits.forEach(({ leagueId, editionId, fields, revisions }) => {
+                const key = getBracketSnapshotKey(leagueId, editionId);
+                const snapshot = committedBracketSnapshots.get(key);
+                const pending = pendingBracketFinalEdits.get(key);
+                if (!snapshot || !Array.isArray(fields)) return;
+
+                snapshot.editedFinalFields = (snapshot.editedFinalFields || [])
+                    .filter(field => !fields.includes(field));
+                fields.forEach(field => {
+                    if (pending?.get(field) === revisions?.[field]) pending.delete(field);
+                });
+                if (pending?.size === 0) pendingBracketFinalEdits.delete(key);
+            });
         }
 
         function restoreCommittedBracketSnapshot(commitInfo) {
@@ -5869,7 +5925,9 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
             // El valor se copia al estado EN CADA TECLA, incluida la borrada.
             // Así no dependemos del blur/change del input.
-            match[type] = input.value === '' ? null : input.value;
+            const value = input.value === '' ? null : input.value;
+            if (matchId === 'final') markActiveBracketFinalFieldEdited(type);
+            match[type] = value;
 
             updateSingleBracketAggregate(match);
 
@@ -5929,6 +5987,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                     match[lineupKey] = [];
                     match[formationKey] = '4-3-3';
                 }
+                if (matchId === 'final') markActiveBracketFinalFieldEdited(teamKey);
 
                 // Cambiar un equipo sí requiere regenerar esa tarjeta porque
                 // cambian escudo, lista de MVP y alineación.
@@ -5942,6 +6001,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 }
             } else {
                 // MVP y otros selects no necesitan reconstruir toda la llave.
+                if (matchId === 'final') markActiveBracketFinalFieldEdited(type);
                 match[type] = value;
             }
 
@@ -9173,16 +9233,22 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const dataToSave = getPersistableState();
             if (!dataToSave || !supabase) return false;
 
+            const editedBracketFinals = getConfirmedBracketFinalEdits();
+            const hasConfirmedFinalEdits = editedBracketFinals.length > 0;
             const signature = getCloudStateSignature(dataToSave);
 
             // No enviar dos veces exactamente el mismo estado.
-            if (signature && signature === lastCloudSnapshotSignature) {
+            if (signature && signature === lastCloudSnapshotSignature && !hasConfirmedFinalEdits) {
                 return true;
             }
 
+            const queuedWriteKey = hasConfirmedFinalEdits
+                ? `${signature}::final-edits:${JSON.stringify(editedBracketFinals)}`
+                : signature;
+
             // Si ya hay una escritura idéntica en cola, reutilizarla.
-            if (signature && queuedCloudWritePromises.has(signature)) {
-                return queuedCloudWritePromises.get(signature);
+            if (queuedWriteKey && queuedCloudWritePromises.has(queuedWriteKey)) {
+                return queuedCloudWritePromises.get(queuedWriteKey);
             }
 
             // Copia inmutable: preserva el orden correcto aunque el usuario siga editando.
@@ -9190,15 +9256,22 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             rememberLocalWriteSignature(signature);
 
             const writeOperation = async () => {
-                if (signature && signature === lastCloudSnapshotSignature) {
+                if (signature && signature === lastCloudSnapshotSignature && !hasConfirmedFinalEdits) {
                     return true;
                 }
 
                 try {
-                    const mergedState = await saveLeagueData(supabase, frozenState, lastCloudMergeBaseline);
+                    const mergedState = await saveLeagueData(supabase, frozenState, lastCloudMergeBaseline, {
+                        editedBracketFinals
+                    });
                     const mergedSignature = getCloudStateSignature(mergedState);
                     if (mergedSignature !== signature && rootState) {
-                        const reconciledState = mergeLeagueDataStates(frozenState, rootState, mergedState);
+                        const reconciledState = mergeLeagueDataStates(
+                            frozenState,
+                            rootState,
+                            mergedState,
+                            editedBracketFinals
+                        );
                         applyRemoteState(() => {
                             const previousLeagueId = appState?.id;
                             rootState = normalizeRootState(reconciledState);
@@ -9211,6 +9284,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                     lastCloudSnapshotSignature = mergedSignature;
                     lastCloudMergeBaseline = deepClone(mergedState);
                     cloudDataNeedsRestore = false;
+                    clearConfirmedBracketFinalEdits(editedBracketFinals);
                     rememberLocalWriteSignature(mergedSignature);
                     safeSetLocalStorage(CLOUD_CACHE_KEY, mergedSignature || JSON.stringify(mergedState));
                     return true;
@@ -9225,11 +9299,11 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const queuedPromise = supabaseWriteQueue.then(writeOperation, writeOperation);
             supabaseWriteQueue = queuedPromise.then(() => undefined, () => undefined);
 
-            if (signature) {
-                queuedCloudWritePromises.set(signature, queuedPromise);
+            if (queuedWriteKey) {
+                queuedCloudWritePromises.set(queuedWriteKey, queuedPromise);
                 queuedPromise.finally(() => {
-                    if (queuedCloudWritePromises.get(signature) === queuedPromise) {
-                        queuedCloudWritePromises.delete(signature);
+                    if (queuedCloudWritePromises.get(queuedWriteKey) === queuedPromise) {
+                        queuedCloudWritePromises.delete(queuedWriteKey);
                     }
                 });
             }
