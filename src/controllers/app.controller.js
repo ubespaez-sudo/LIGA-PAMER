@@ -676,7 +676,9 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             }
 
             league.bracketEditions = league.bracketEditions.map((edition, index) => {
-                const normalizedData = normalizeBracketData(edition.data || initDefaultBracket());
+                const normalizedData = normalizeBracketData(
+                    deepClone(edition.data || initDefaultBracket())
+                );
                 const dataFormat = getBracketFormat(normalizedData);
                 const editionFormat = normalizeBracketFormat(edition.format, dataFormat);
                 const editionInitialTies = editionFormat === PRELIMINARY_BRACKET_FORMAT
