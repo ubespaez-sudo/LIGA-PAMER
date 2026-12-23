@@ -9265,12 +9265,13 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                         editedBracketFinals
                     });
                     const mergedSignature = getCloudStateSignature(mergedState);
-                    if (mergedSignature !== signature && rootState) {
+                    if ((mergedSignature !== signature || hasConfirmedFinalEdits) && rootState) {
                         const reconciledState = mergeLeagueDataStates(
                             frozenState,
                             rootState,
                             mergedState,
-                            editedBracketFinals
+                            editedBracketFinals,
+                            frozenState
                         );
                         applyRemoteState(() => {
                             const previousLeagueId = appState?.id;

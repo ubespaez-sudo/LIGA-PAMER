@@ -189,19 +189,19 @@ function mergeLocalChangesCore(base, local, server) {
     return cloneValue(local);
 }
 
-function mergeLocalChanges(base, local, server, editedBracketFinals = []) {
+function mergeLocalChanges(base, local, server, editedBracketFinals = [], editedFinalSource = local) {
     const merged = mergeLocalChangesCore(base, local, server);
-    applyEditedBracketFinalFields(merged, local, editedBracketFinals);
+    applyEditedBracketFinalFields(merged, editedFinalSource, editedBracketFinals);
     return merged;
 }
 
-function applyEditedBracketFinalFields(merged, local, editedBracketFinals = []) {
+function applyEditedBracketFinalFields(merged, editedFinalSource, editedBracketFinals = []) {
     if (!Array.isArray(editedBracketFinals)) return merged;
 
     editedBracketFinals.forEach(({ leagueId, editionId, fields }) => {
         if (!leagueId || !editionId || !Array.isArray(fields)) return;
 
-        const localLeague = local?.leagues?.find(league => league?.id === leagueId);
+        const localLeague = editedFinalSource?.leagues?.find(league => league?.id === leagueId);
         const mergedLeague = merged?.leagues?.find(league => league?.id === leagueId);
         const localEdition = localLeague?.bracketEditions?.find(edition => edition?.id === editionId);
         const mergedEdition = mergedLeague?.bracketEditions?.find(edition => edition?.id === editionId);
@@ -256,8 +256,8 @@ function mergeRemoteState(server, local) {
     return cloneValue(server);
 }
 
-export function mergeLeagueDataStates(base, local, server, editedBracketFinals = []) {
-    return mergeLocalChanges(base, local, server, editedBracketFinals);
+export function mergeLeagueDataStates(base, local, server, editedBracketFinals = [], editedFinalSource = local) {
+    return mergeLocalChanges(base, local, server, editedBracketFinals, editedFinalSource);
 }
 
 export function saveLeagueData(client, state, baseState = null, options = {}) {
