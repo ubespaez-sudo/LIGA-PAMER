@@ -206,8 +206,13 @@ function applyEditedBracketFinalFields(merged, editedFinalSource, editedBracketF
         const localEdition = localLeague?.bracketEditions?.find(edition => edition?.id === editionId);
         const mergedEdition = mergedLeague?.bracketEditions?.find(edition => edition?.id === editionId);
         const localFinal = localEdition?.data?.final;
+        if (!localFinal || typeof localFinal !== 'object') return;
+
+        if (mergedEdition?.data && (!mergedEdition.data.final || typeof mergedEdition.data.final !== 'object')) {
+            mergedEdition.data.final = { id: 'final' };
+        }
         const mergedFinal = mergedEdition?.data?.final;
-        if (!localFinal || !mergedFinal) return;
+        if (!mergedFinal || typeof mergedFinal !== 'object') return;
 
         const applyFields = target => {
             fields.forEach(field => {
@@ -219,7 +224,13 @@ function applyEditedBracketFinalFields(merged, editedFinalSource, editedBracketF
             });
         };
         applyFields(mergedFinal);
-        if (mergedLeague.activeBracketId === editionId && mergedLeague.bracket?.final) {
+        if (localLeague.activeBracketId === editionId) {
+            if (!mergedLeague.bracket || typeof mergedLeague.bracket !== 'object') {
+                mergedLeague.bracket = {};
+            }
+            if (!mergedLeague.bracket.final || typeof mergedLeague.bracket.final !== 'object') {
+                mergedLeague.bracket.final = { id: 'final' };
+            }
             applyFields(mergedLeague.bracket.final);
         }
     });

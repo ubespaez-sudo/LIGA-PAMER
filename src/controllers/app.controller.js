@@ -1340,14 +1340,19 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             (rootState?.leagues || []).forEach(league => {
                 (league.bracketEditions || []).forEach(edition => {
                     const snapshot = getCommittedBracketSnapshot(league, edition);
-                    if (!snapshot?.editedFinalFields?.length) return;
+                    const pending = pendingBracketFinalEdits.get(
+                        getBracketSnapshotKey(league.id, edition.id)
+                    );
+                    if (!snapshot?.editedFinalFields?.length && !pending?.size) return;
                     edits.push({
                         leagueId: league.id,
                         editionId: edition.id,
-                        fields: [...snapshot.editedFinalFields],
+                        fields: [...new Set([
+                            ...snapshot.editedFinalFields,
+                            ...(pending?.keys() || [])
+                        ])],
                         revisions: Object.fromEntries(
-                            (pendingBracketFinalEdits.get(getBracketSnapshotKey(league.id, edition.id)) || new Map())
-                                .entries()
+                            (pending || new Map()).entries()
                         )
                     });
                 });
@@ -1471,6 +1476,46 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                     persistedEdition.format = committed.format;
                     persistedEdition.initialTies = committed.initialTies;
                     persistedEdition.data = deepClone(committed.data);
+
+                    const snapshotKey = getBracketSnapshotKey(sourceLeague.id, sourceEdition.id);
+                    const explicitlyEditedFields = new Set([
+                        ...(committed.editedFinalFields || []),
+                        ...(pendingBracketFinalEdits.get(snapshotKey)?.keys() || [])
+                    ]);
+                    const isActiveRuntimeEdition =
+                        sourceLeague.id === appState?.id &&
+                        sourceEdition.id === appState?.activeBracketId;
+                    const runtimeFinal = isActiveRuntimeEdition ? appState?.bracket?.final : null;
+                    const persistedFinal = persistedEdition.data?.final;
+
+                    if (runtimeFinal && persistedFinal && explicitlyEditedFields.size) {
+                        explicitlyEditedFields.forEach(field => {
+                            if (Object.prototype.hasOwnProperty.call(runtimeFinal, field)) {
+                                persistedFinal[field] = deepClone(runtimeFinal[field]);
+                            } else {
+                                delete persistedFinal[field];
+                            }
+                        });
+
+                        const scoreFields = ['hScoreIda', 'aScoreIda', 'hScoreVuelta', 'aScoreVuelta'];
+                        if (scoreFields.some(field => explicitlyEditedFields.has(field))) {
+                            ['hScore', 'aScore'].forEach(field => {
+                                persistedFinal[field] = runtimeFinal[field] ?? null;
+                            });
+
+                            const allLegScoresEmpty = scoreFields.every(field =>
+                                runtimeFinal[field] === null ||
+                                runtimeFinal[field] === undefined ||
+                                runtimeFinal[field] === ''
+                            );
+                            if (allLegScoresEmpty) {
+                                ['mvpIda', 'mvpVuelta'].forEach(field => {
+                                    persistedFinal[field] = null;
+                                    explicitlyEditedFields.add(field);
+                                });
+                            }
+                        }
+                    }
                 });
 
                 // La propiedad legacy "bracket" también debe apuntar a la versión
@@ -5930,6 +5975,22 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             match[type] = value;
 
             updateSingleBracketAggregate(match);
+            if (matchId === 'final' && match.hScoreIda !== undefined) {
+                ['hScore', 'aScore'].forEach(field => markActiveBracketFinalFieldEdited(field));
+
+                const allLegScoresEmpty = [
+                    match.hScoreIda,
+                    match.aScoreIda,
+                    match.hScoreVuelta,
+                    match.aScoreVuelta
+                ].every(score => score === null || score === undefined || score === '');
+                if (allLegScoresEmpty) {
+                    ['mvpIda', 'mvpVuelta'].forEach(field => {
+                        match[field] = null;
+                        markActiveBracketFinalFieldEdited(field);
+                    });
+                }
+            }
 
             // Guardamos cómo estaba el cruce receptor antes de recalcular
             // la clasificación preliminar.
