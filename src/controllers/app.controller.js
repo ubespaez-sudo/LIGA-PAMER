@@ -1219,6 +1219,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         const dirtyBracketEditions = new Set();
         const pendingBracketFinalEdits = new Map();
         let bracketFinalEditRevision = 0;
+        let isClearingActiveBracketFinal = false;
 
         function getBracketSnapshotKey(leagueId, editionId) {
             return `${leagueId || ''}::${editionId || ''}`;
@@ -2337,7 +2338,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
             seasonSwitchSaveTimer = setTimeout(() => {
                 seasonSwitchSaveTimer = null;
-                saveToSupabase();
+                if (!isClearingActiveBracketFinal) saveToSupabase();
             }, 220);
         }
 
@@ -2486,7 +2487,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
             eliminationSwitchSaveTimer = setTimeout(() => {
                 eliminationSwitchSaveTimer = null;
-                saveToSupabase();
+                if (!isClearingActiveBracketFinal) saveToSupabase();
             }, 180);
         }
 
@@ -6344,6 +6345,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
             const final = appState?.bracket?.final;
             if (!final) return false;
+            if (isClearingActiveBracketFinal) return false;
 
             const finalEntry = getBracketEntryById('final');
             const fields = ['hScore', 'aScore', 'mvp'];
@@ -6368,18 +6370,31 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             markActiveBracketDirty();
             renderBracket();
 
-            const saved = await saveToSupabase();
-            if (!saved) {
-                restoreCommittedBracketSnapshot(commitInfo);
-                markActiveBracketDirty();
-                renderBracket();
-                showToast('No se pudo limpiar la final. Los cambios siguen pendientes.');
-                return false;
+            isClearingActiveBracketFinal = true;
+            if (eliminationSwitchSaveTimer) {
+                clearTimeout(eliminationSwitchSaveTimer);
+                eliminationSwitchSaveTimer = null;
             }
+            if (seasonSwitchSaveTimer) {
+                clearTimeout(seasonSwitchSaveTimer);
+                seasonSwitchSaveTimer = null;
+            }
+            try {
+                const saved = await saveToSupabase();
+                if (!saved) {
+                    restoreCommittedBracketSnapshot(commitInfo);
+                    markActiveBracketDirty();
+                    renderBracket();
+                    showToast('No se pudo limpiar la final. Los cambios siguen pendientes.');
+                    return false;
+                }
 
-            markActiveBracketClean();
-            showToast('Final limpiada y guardada.');
-            return true;
+                markActiveBracketClean();
+                showToast('Final limpiada y guardada.');
+                return true;
+            } finally {
+                isClearingActiveBracketFinal = false;
+            }
         };
 
 

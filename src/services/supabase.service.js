@@ -236,6 +236,18 @@ function applyEditedBracketFinalFields(merged, editedFinalSource, editedBracketF
     });
 }
 
+function syncLegacyBracketsToActiveEditions(state) {
+    (state?.leagues || []).forEach(league => {
+        const activeEdition = league?.bracketEditions?.find(
+            edition => edition?.id === league.activeBracketId
+        );
+        if (activeEdition?.data && typeof activeEdition.data === 'object') {
+            league.bracket = cloneValue(activeEdition.data);
+        }
+    });
+    return state;
+}
+
 function mergeRemoteState(server, local) {
     if (Array.isArray(server) && Array.isArray(local)) {
         const serverItems = getIdentifiedItems(server);
@@ -268,7 +280,9 @@ function mergeRemoteState(server, local) {
 }
 
 export function mergeLeagueDataStates(base, local, server, editedBracketFinals = [], editedFinalSource = local) {
-    return mergeLocalChanges(base, local, server, editedBracketFinals, editedFinalSource);
+    return syncLegacyBracketsToActiveEditions(
+        mergeLocalChanges(base, local, server, editedBracketFinals, editedFinalSource)
+    );
 }
 
 export function saveLeagueData(client, state, baseState = null, options = {}) {
@@ -286,6 +300,11 @@ export function saveLeagueData(client, state, baseState = null, options = {}) {
             : cloneValue(state);
         if (currentState && !baseState) {
             applyEditedBracketFinalFields(mergedState, state, options.editedBracketFinals);
+        }
+        syncLegacyBracketsToActiveEditions(mergedState);
+
+        if (currentState && valuesEqual(currentState, mergedState)) {
+            return currentState;
         }
 
         const { error } = await client
