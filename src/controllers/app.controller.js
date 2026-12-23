@@ -1335,27 +1335,27 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             pendingBracketFinalEdits.get(key).set(field, ++bracketFinalEditRevision);
         }
 
+        function clearPendingBracketFinalEdits(leagueId, editionId) {
+            if (!leagueId || !editionId) return;
+            pendingBracketFinalEdits.delete(getBracketSnapshotKey(leagueId, editionId));
+        }
+
         function getConfirmedBracketFinalEdits() {
             const edits = [];
-            (rootState?.leagues || []).forEach(league => {
-                (league.bracketEditions || []).forEach(edition => {
-                    const snapshot = getCommittedBracketSnapshot(league, edition);
-                    const pending = pendingBracketFinalEdits.get(
-                        getBracketSnapshotKey(league.id, edition.id)
-                    );
-                    if (!snapshot?.editedFinalFields?.length && !pending?.size) return;
-                    edits.push({
-                        leagueId: league.id,
-                        editionId: edition.id,
-                        fields: [...new Set([
-                            ...snapshot.editedFinalFields,
-                            ...(pending?.keys() || [])
-                        ])],
-                        revisions: Object.fromEntries(
-                            (pending || new Map()).entries()
-                        )
-                    });
-                });
+            const league = rootState?.leagues?.find(item => item.id === appState?.id);
+            const edition = league?.bracketEditions?.find(item => item.id === appState?.activeBracketId);
+            if (!league || !edition) return edits;
+
+            const snapshot = getCommittedBracketSnapshot(league, edition);
+            if (!snapshot?.editedFinalFields?.length) return edits;
+            const pending = pendingBracketFinalEdits.get(
+                getBracketSnapshotKey(league.id, edition.id)
+            ) || new Map();
+            edits.push({
+                leagueId: league.id,
+                editionId: edition.id,
+                fields: [...new Set(snapshot.editedFinalFields)],
+                revisions: Object.fromEntries(pending.entries())
             });
             return edits;
         }
@@ -1412,6 +1412,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const key = getBracketSnapshotKey(leagueId, editionId);
             committedBracketSnapshots.delete(key);
             dirtyBracketEditions.delete(key);
+            pendingBracketFinalEdits.delete(key);
         }
 
         function updateBracketSaveButtonState() {
@@ -1477,10 +1478,8 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                     persistedEdition.initialTies = committed.initialTies;
                     persistedEdition.data = deepClone(committed.data);
 
-                    const snapshotKey = getBracketSnapshotKey(sourceLeague.id, sourceEdition.id);
                     const explicitlyEditedFields = new Set([
-                        ...(committed.editedFinalFields || []),
-                        ...(pendingBracketFinalEdits.get(snapshotKey)?.keys() || [])
+                        ...(committed.editedFinalFields || [])
                     ]);
                     const isActiveRuntimeEdition =
                         sourceLeague.id === appState?.id &&
@@ -2353,6 +2352,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
             syncActiveDomesticCompetition();
             syncActiveBracketEdition();
+            clearPendingBracketFinalEdits(appState.id, appState.activeBracketId);
 
             // El cambio de estado es local y debe sentirse instantáneo.
             activateLeague(leagueId);
@@ -2459,6 +2459,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
             const requestedFormat = isPreliminary ? PRELIMINARY_BRACKET_FORMAT : String(numericFormat);
             const edition = createBracketEdition(cleanName, null, requestedFormat);
+            clearPendingBracketFinalEdits(appState.id, appState.activeBracketId);
             appState.bracketEditions.push(edition);
             appState.activeBracketId = edition.id;
             appState.bracket = edition.data;
@@ -2534,6 +2535,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             }
 
             syncActiveBracketEdition();
+            clearPendingBracketFinalEdits(appState.id, appState.activeBracketId);
 
             appState.activeBracketId = edition.id;
             appState.bracket = normalizeBracketData(edition.data || initDefaultBracket(savedFormat));
@@ -6205,7 +6207,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 const matchesHtml = round.keys.map((key, index) => {
                     const title = isFinal ? 'FINAL' : `${round.name} ${index + 1}`;
                     const matchHtml = createBracketMatch(b[key], title, round.twoLegged, key);
-                    if (isFinal) return `<div data-bracket-card="${key}"><div class="text-center mb-2">${trophyImg}</div>${matchHtml}${tournamentMvpBlock}</div>`;
+                    if (isFinal) return `<div data-bracket-card="${key}"><div class="text-center mb-2">${trophyImg}</div>${matchHtml}${isAdmin && isAuthenticatedUser(currentUser?.id) ? '<button type="button" onclick="clearActiveBracketFinal()" class="mt-2 w-full rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100">Limpiar final</button>' : ''}${tournamentMvpBlock}</div>`;
                     return `<div data-bracket-card="${key}">${matchHtml}</div>`;
                 }).join('');
                 const gapClass = round.keys.length <= 2 ? 'gap-12' : 'gap-4';
@@ -6337,6 +6339,48 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             }
         };
 
+        window.clearActiveBracketFinal = async function() {
+            if (!adminActionAllowed()) return false;
+
+            const final = appState?.bracket?.final;
+            if (!final) return false;
+
+            const finalEntry = getBracketEntryById('final');
+            const fields = ['hScore', 'aScore', 'mvp'];
+            if (finalEntry?.isTwoLegged) {
+                fields.push(
+                    'hScoreIda',
+                    'aScoreIda',
+                    'hScoreVuelta',
+                    'aScoreVuelta',
+                    'mvpIda',
+                    'mvpVuelta'
+                );
+            }
+
+            fields.forEach(field => {
+                final[field] = null;
+                markActiveBracketFinalFieldEdited(field);
+            });
+
+            syncActiveBracketEdition();
+            const commitInfo = commitActiveBracketSnapshot();
+            markActiveBracketDirty();
+            renderBracket();
+
+            const saved = await saveToSupabase();
+            if (!saved) {
+                restoreCommittedBracketSnapshot(commitInfo);
+                markActiveBracketDirty();
+                renderBracket();
+                showToast('No se pudo limpiar la final. Los cambios siguen pendientes.');
+                return false;
+            }
+
+            markActiveBracketClean();
+            showToast('Final limpiada y guardada.');
+            return true;
+        };
 
 
         // --- FINANZAS DE CLUBES ---
