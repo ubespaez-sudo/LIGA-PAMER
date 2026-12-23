@@ -5510,7 +5510,8 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const changedSlots = [];
             [['sf1', 'home'], ['sf2', 'away']].forEach(([semifinalId, finalSlot]) => {
                 const winner = getCompletedTwoLeggedWinner(bracket[semifinalId]);
-                if (winner && bracket.final[finalSlot] !== winner) {
+                const currentValue = bracket.final[finalSlot];
+                if (winner && (currentValue === null || currentValue === undefined || currentValue === '')) {
                     bracket.final[finalSlot] = winner;
                     changedSlots.push(finalSlot);
                 }
@@ -6131,14 +6132,23 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 if (!match || typeof match !== 'object') return;
 
                 if (match.hScoreIda !== undefined) {
-                    const hI = match.hScoreIda !== null ? parseInt(match.hScoreIda) : 0;
-                    const hV = match.hScoreVuelta !== null ? parseInt(match.hScoreVuelta) : 0;
-                    const aI = match.aScoreIda !== null ? parseInt(match.aScoreIda) : 0;
-                    const aV = match.aScoreVuelta !== null ? parseInt(match.aScoreVuelta) : 0;
-
-                    if(match.hScoreIda !== null || match.hScoreVuelta !== null || match.aScoreIda !== null || match.aScoreVuelta !== null) {
-                        match.hScore = (hI + hV).toString();
-                        match.aScore = (aI + aV).toString();
+                    const legScores = [
+                        match.hScoreIda,
+                        match.aScoreIda,
+                        match.hScoreVuelta,
+                        match.aScoreVuelta
+                    ];
+                    const hasAnyScore = legScores.some(value => value !== null && value !== undefined && value !== '');
+                    if (hasAnyScore) {
+                        const [hI, aI, hV, aV] = legScores.map(value =>
+                            value === null || value === undefined || value === '' ? 0 : Number(value)
+                        );
+                        if (![hI, aI, hV, aV].every(Number.isFinite)) {
+                            console.warn(`Marcador inválido en la eliminatoria ${match.id || 'sin ID'}; se conserva el global existente.`);
+                            return;
+                        }
+                        match.hScore = String(hI + hV);
+                        match.aScore = String(aI + aV);
                     } else {
                         match.hScore = null;
                         match.aScore = null;
