@@ -5871,6 +5871,23 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             return getBracketMatchEntries(appState?.bracket).find(entry => entry.key === matchId) || null;
         }
 
+        function clearSingleLegFinalFields(match = appState?.bracket?.final) {
+            const finalEntry = getBracketEntryById('final');
+            if (!match || finalEntry?.isTwoLegged) return;
+
+            [
+                'hScoreIda',
+                'aScoreIda',
+                'hScoreVuelta',
+                'aScoreVuelta',
+                'mvpIda',
+                'mvpVuelta'
+            ].forEach(field => {
+                match[field] = null;
+                markActiveBracketFinalFieldEdited(field);
+            });
+        }
+
         function refreshBracketMatchCard(matchId) {
             if (!matchId || !appState?.bracket?.[matchId]) return;
             const card = document.querySelector(`[data-bracket-card="${matchId}"]`);
@@ -5895,6 +5912,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         }
 
         function updateSingleBracketAggregate(match) {
+            if (match === appState?.bracket?.final && !getBracketEntryById('final')?.isTwoLegged) return;
             if (!match || match.hScoreIda === undefined) return;
 
             const values = [
@@ -5984,8 +6002,9 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             if (matchId === 'final') markActiveBracketFinalFieldEdited(type);
             match[type] = value;
 
+            if (matchId === 'final') clearSingleLegFinalFields(match);
             updateSingleBracketAggregate(match);
-            if (matchId === 'final' && match.hScoreIda !== undefined) {
+            if (matchId === 'final' && getBracketEntryById('final')?.isTwoLegged) {
                 ['hScore', 'aScore'].forEach(field => markActiveBracketFinalFieldEdited(field));
 
                 const allLegScoresEmpty = [
@@ -6047,6 +6066,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const match = appState.bracket[matchId];
             if (!match) return;
             const value = input.value === '' ? null : input.value;
+            if (matchId === 'final') clearSingleLegFinalFields(match);
 
             if (type === 'home-id' || type === 'away-id') {
                 const teamKey = type === 'home-id' ? 'home' : 'away';
@@ -6262,8 +6282,14 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 appState.bracket[id][type] = input.value === '' ? null : input.value;
             });
 
-            Object.values(appState.bracket).forEach(match => {
+            const finalEntry = getBracketEntryById('final');
+            if (finalEntry && !finalEntry.isTwoLegged) {
+                clearSingleLegFinalFields(finalEntry.match);
+            }
+
+            Object.entries(appState.bracket).forEach(([matchId, match]) => {
                 if (!match || typeof match !== 'object') return;
+                if (matchId === 'final' && !finalEntry?.isTwoLegged) return;
 
                 if (match.hScoreIda !== undefined) {
                     const legScores = [
