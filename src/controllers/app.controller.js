@@ -195,7 +195,9 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                     ? Math.max(0, parseInt(comp.participantCount, 10))
                     : teamIds.length,
                 teamIds,
-                matches: Array.isArray(comp?.matches) ? comp.matches : [],
+                matches: Array.isArray(comp?.matches)
+                    ? comp.matches.filter(match => match && typeof match === 'object')
+                    : [],
                 matchdayMvps: comp?.matchdayMvps && typeof comp.matchdayMvps === 'object' ? comp.matchdayMvps : {},
                 qualificationSlots: fallbackId === 'liga2'
                     ? { champions: 0, europa: 0, relegation: 0 }
@@ -618,7 +620,9 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             league.teams = Array.isArray(league.teams) ? league.teams : [];
             league.teams.forEach(t => {
                 if (!t.clubKey) t.clubKey = t.id || makeId('club');
-                if (!Array.isArray(t.players)) t.players = [];
+                t.players = Array.isArray(t.players)
+                    ? t.players.filter(player => player && typeof player === 'object')
+                    : [];
             });
             ensureLeagueFreeAgents(league);
             const legacyMatches = Array.isArray(league.matches) ? league.matches : [];
@@ -2902,7 +2906,9 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
         function getActiveResultsMatches() {
             const competition = getActiveResultsCompetition();
-            return Array.isArray(competition?.matches) ? competition.matches : [];
+            return Array.isArray(competition?.matches)
+                ? competition.matches.filter(match => match && typeof match === 'object')
+                : [];
         }
 
         function getResultsMatchdaySelect() {
@@ -3160,7 +3166,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 domesticTeams.forEach(t => {
                     if(t.players && t.players.length) {
                         allPlayersOptions += `<optgroup label="${t.name}">`;
-                        t.players.forEach(p => {
+                        t.players.filter(Boolean).forEach(p => {
                             allPlayersOptions += `<option value="${p.id}" ${appState.matchdayMvps[currentMatchday] === p.id ? 'selected' : ''}>${p.name}</option>`;
                         });
                         allPlayersOptions += `</optgroup>`;
@@ -3193,7 +3199,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                     [home, away].forEach(t => {
                         if(t.players && t.players.length) {
                             matchMvpOptions += `<optgroup label="${t.name}">`;
-                            t.players.forEach(p => {
+                            t.players.filter(Boolean).forEach(p => {
                                 matchMvpOptions += `<option value="${p.id}" ${m.mvp === p.id ? 'selected' : ''}>${p.name}</option>`;
                             });
                             matchMvpOptions += `</optgroup>`;
@@ -5832,7 +5838,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             appState.teams.forEach(team => {
                 if (team && team.players && team.players.length > 0) {
                     options += `<optgroup label="${team.name}">`;
-                    team.players.forEach(p => {
+                    team.players.filter(Boolean).forEach(p => {
                         options += `<option value="${p.id}" ${p.id === selectedMvpId ? 'selected' : ''}>${p.name}</option>`;
                     });
                     options += `</optgroup>`;
@@ -7809,7 +7815,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const leagues = [...(rootState?.leagues || [])].sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
 
             leagues.forEach(league => {
-                const rosterTeam = (league.teams || []).find(team => (team.players || []).some(player => player.id === playerId));
+                const rosterTeam = (league.teams || []).find(team => (team.players || []).some(player => player?.id === playerId));
                 const isFreeAgentNow = ensureLeagueFreeAgents(league).some(player => player.id === playerId);
                 const playerTransfer = (league.transfers || []).some(transfer => transfer.playerId === playerId);
                 const competitions = [];
@@ -7825,7 +7831,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
 
                 domesticCompetitions.forEach(domestic => {
                     const domesticStats = awardsStatsFromMatches(domestic.matches || [], playerId);
-                    const playerTeam = (league.teams || []).find(team => (team.players || []).some(player => player.id === playerId));
+                    const playerTeam = (league.teams || []).find(team => (team.players || []).some(player => player?.id === playerId));
                     const playerBelongsToDomestic = !!playerTeam && (domestic.teamIds || []).includes(playerTeam.id);
 
                     if (playerBelongsToDomestic || awardsStatsHasData(domesticStats)) {
@@ -9571,7 +9577,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             
             appState.teams.forEach(team => {
                 if(team.players) {
-                    team.players.forEach(p => {
+                    team.players.filter(Boolean).forEach(p => {
                         stats[p.id] = { 
                             id: p.id, name: p.name, num: p.num, img: p.img, 
                             teamId: team.id, teamName: team.name, teamLogo: team.logo, 
@@ -9585,7 +9591,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const processLineup = (lineup) => {
                 if(!lineup) return;
                 lineup.forEach(entry => {
-                    if(entry.id && stats[entry.id]) {
+                    if(entry?.id && stats[entry.id]) {
                         if(entry.goals) stats[entry.id].goals += parseInt(entry.goals);
                         if(entry.assists) stats[entry.id].assists += parseInt(entry.assists);
                         if(entry.yellows) stats[entry.id].yellows += parseInt(entry.yellows);
