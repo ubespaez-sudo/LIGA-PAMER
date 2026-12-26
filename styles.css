@@ -1488,6 +1488,156 @@
         html.dark .transfer-filter-button:not(.is-active):hover { background: #334155; }
         html.dark #clear-transfer-filters { background: #1e293b; color: #cbd5e1; border-color: #475569; }
         html.dark #clear-transfer-filters:hover { background: #334155; }
+        .transfer-market-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1rem;
+        }
+        .transfer-market-section, .transfer-subview-heading, .transfer-expanded-controls, .transfer-player-profile, .transfer-player-stats, .transfer-history {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+        }
+        .transfer-market-section { min-width: 0; overflow: hidden; }
+        .transfer-market-section-header, .transfer-history-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: .75rem;
+            padding: 1rem;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .transfer-market-section-header { cursor: pointer; }
+        .transfer-market-section-header h3, .transfer-history-heading h4, .transfer-subview-heading h3 {
+            color: #1e293b;
+            font-size: 1rem;
+            font-weight: 800;
+        }
+        .transfer-market-section-header p, .transfer-subview-heading span {
+            color: #94a3b8;
+            font-size: .7rem;
+            margin-top: .2rem;
+        }
+        .transfer-market-section-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .4rem; }
+        .transfer-order-button, .transfer-view-all, .transfer-back-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: .4rem;
+            border: 1px solid #cbd5e1;
+            border-radius: .65rem;
+            background: #f8fafc;
+            color: #475569;
+            padding: .45rem .65rem;
+            font-size: .68rem;
+            font-weight: 700;
+            line-height: 1.25;
+            white-space: normal;
+        }
+        .transfer-order-button:hover, .transfer-view-all:hover, .transfer-back-button:hover { border-color: #10b981; color: #047857; }
+        .transfer-view-all { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+        .transfer-market-section-list, .transfer-expanded-list { display: grid; gap: .65rem; padding: .75rem; min-width: 0; }
+        .transfer-section-empty {
+            border: 1px dashed #cbd5e1;
+            border-radius: .75rem;
+            color: #94a3b8;
+            font-size: .78rem;
+            padding: 1rem;
+            text-align: center;
+        }
+        .transfer-card-main { display: flex; align-items: center; gap: .7rem; min-width: 0; padding-right: 3.4rem; }
+        .transfer-player-link {
+            display: flex;
+            align-items: center;
+            gap: .65rem;
+            min-width: 0;
+            flex: 1 1 45%;
+            text-align: left;
+        }
+        .transfer-player-name {
+            display: block;
+            color: #334155;
+            font-size: .875rem;
+            font-weight: 700;
+            overflow-wrap: anywhere;
+        }
+        .transfer-route { display: flex; align-items: center; justify-content: flex-end; gap: .35rem; min-width: 0; flex: 1 1 45%; }
+        .transfer-route-club { display: flex; flex-direction: column; align-items: center; width: 4.1rem; min-width: 0; text-align: center; }
+        .transfer-route-club span { color: #94a3b8; font-size: .62rem; line-height: 1.15; margin-top: .2rem; max-width: 100%; overflow-wrap: anywhere; }
+        .transfer-special-badge {
+            display: inline-flex;
+            align-items: center;
+            border-radius: 5px;
+            background: #fef3c7;
+            color: #92400e;
+            padding: 3px 7px;
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1.2;
+            max-width: 100%;
+            overflow-wrap: anywhere;
+        }
+        .transfer-card-actions { position: absolute; top: .45rem; right: .45rem; display: flex; gap: .25rem; }
+        .transfer-action-edit, .transfer-action-delete { width: 1.7rem; height: 1.7rem; border-radius: 9999px; display: flex; align-items: center; justify-content: center; }
+        .transfer-action-edit { background: #eef2ff; color: #4f46e5; }
+        .transfer-action-delete { background: #fef2f2; color: #dc2626; }
+        .transfer-subview-heading { display: flex; align-items: center; gap: 1rem; padding: 1rem; margin-bottom: .75rem; }
+        .transfer-subview-heading > div { margin-left: auto; text-align: right; }
+        .transfer-subview-heading h3 { font-size: 1.15rem; }
+        .transfer-expanded-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; padding: .75rem; margin-bottom: .75rem; }
+        .transfer-expanded-controls select, .transfer-expanded-controls input { flex: 1 1 12rem; min-width: 0; border: 1px solid #cbd5e1; border-radius: .65rem; padding: .55rem .7rem; font-size: .75rem; }
+        .transfer-expanded-controls .transfer-order-button { flex: 0 1 auto; }
+        .transfer-player-profile { display: flex; align-items: center; gap: 1.1rem; padding: 1.25rem; }
+        .transfer-profile-avatar { width: 6rem; height: 6rem; border-radius: 9999px; object-fit: cover; background: #e2e8f0; border: 3px solid #d1fae5; flex: 0 0 auto; }
+        .transfer-profile-main { min-width: 0; flex: 1; }
+        .transfer-profile-eyebrow { color: #059669; font-size: .65rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+        .transfer-profile-main h3 { color: #1e293b; font-size: 1.35rem; font-weight: 900; overflow-wrap: anywhere; }
+        .transfer-profile-clubs { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; margin-top: .8rem; }
+        .transfer-profile-clubs > div { display: grid; grid-template-columns: 2rem minmax(0, 1fr); align-items: center; column-gap: .5rem; min-width: min(100%, 12rem); }
+        .transfer-profile-clubs > div > span { grid-column: 1 / -1; color: #94a3b8; font-size: .62rem; font-weight: 800; text-transform: uppercase; }
+        .transfer-profile-clubs img { width: 1.8rem; height: 1.8rem; object-fit: contain; }
+        .transfer-profile-clubs strong { color: #475569; font-size: .75rem; overflow-wrap: anywhere; }
+        .transfer-player-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; padding: .9rem; margin: .75rem 0; }
+        .transfer-player-stats > div { min-width: 0; border-radius: .7rem; background: #f0fdf4; padding: .75rem; }
+        .transfer-player-stats span { display: block; color: #64748b; font-size: .65rem; font-weight: 700; }
+        .transfer-player-stats strong { display: block; color: #047857; font-size: .95rem; margin-top: .25rem; overflow-wrap: anywhere; }
+        .transfer-history { overflow: hidden; }
+        .transfer-history ol { list-style: none; margin: 0; padding: .25rem 1.1rem 1rem 1.8rem; }
+        .transfer-history li { position: relative; border-left: 2px solid #a7f3d0; padding: .9rem 0 .9rem 1rem; }
+        .transfer-timeline-dot { position: absolute; left: -.42rem; top: 1.15rem; width: .7rem; height: .7rem; border-radius: 50%; border: 2px solid #fff; background: #10b981; box-shadow: 0 0 0 1px #10b981; }
+        .transfer-history-route .transfer-route { justify-content: flex-start; }
+        .transfer-history-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .5rem; }
+        .transfer-history-meta time { color: #94a3b8; font-size: .68rem; }
+        html.dark .transfer-market-section, html.dark .transfer-subview-heading, html.dark .transfer-expanded-controls,
+        html.dark .transfer-player-profile, html.dark .transfer-player-stats, html.dark .transfer-history { background: #1e293b; border-color: #334155; }
+        html.dark .transfer-market-section-header, html.dark .transfer-history-heading { border-color: #334155; }
+        html.dark .transfer-market-section-header h3, html.dark .transfer-history-heading h4, html.dark .transfer-subview-heading h3,
+        html.dark .transfer-profile-main h3, html.dark .transfer-player-name { color: #f1f5f9; }
+        html.dark .transfer-order-button, html.dark .transfer-back-button { background: #0f172a; border-color: #475569; color: #cbd5e1; }
+        html.dark .transfer-view-all { background: rgba(16, 185, 129, .12); border-color: #065f46; color: #6ee7b7; }
+        html.dark .transfer-section-empty { border-color: #475569; }
+        html.dark .transfer-special-badge { background: rgba(245, 158, 11, .16); color: #fcd34d; }
+        html.dark .transfer-profile-clubs strong { color: #cbd5e1; }
+        html.dark .transfer-player-stats > div { background: #0f2d27; }
+        html.dark .transfer-player-stats span { color: #94a3b8; }
+        html.dark .transfer-player-stats strong { color: #6ee7b7; }
+        html.dark .transfer-timeline-dot { border-color: #1e293b; }
+        @media (max-width: 767px) {
+            .transfer-market-grid { grid-template-columns: minmax(0, 1fr); }
+            .transfer-market-section-header { align-items: flex-start; }
+            .transfer-market-section-actions { max-width: 60%; }
+            .transfer-card-main { align-items: flex-start; flex-direction: column; padding-right: 0; }
+            .transfer-player-link { width: 100%; flex: auto; padding-right: 3rem; }
+            .transfer-route { width: 100%; justify-content: center; padding: .35rem 0 0; }
+            .transfer-route-club { flex: 1; max-width: 7rem; }
+            .transfer-card-actions { top: .5rem; right: .5rem; }
+            .transfer-player-profile { align-items: flex-start; }
+            .transfer-profile-avatar { width: 4.5rem; height: 4.5rem; }
+            .transfer-profile-main h3 { font-size: 1.1rem; }
+            .transfer-player-stats { grid-template-columns: 1fr; }
+            .transfer-subview-heading { align-items: flex-start; flex-wrap: wrap; }
+            .transfer-subview-heading > div { margin-left: auto; }
+        }
 
         /* --- ESTILOS DEL MODO OSCURO --- */
         html.dark, html.dark body { background-color: #0f172a; color: #e2e8f0; }

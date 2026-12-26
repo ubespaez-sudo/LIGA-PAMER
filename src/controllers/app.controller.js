@@ -6990,6 +6990,9 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         let editingTransferId = null;
         let pendingTransferImageData = '';
         let transferFilters = { type: 'all', clubId: 'all', playerName: '' };
+        let transferMarketView = { screen: 'market', category: '', playerKey: '', returnScreen: 'market', returnCategory: '' };
+        let transferMarketOrders = { recent: 'desc', expensive: 'desc', loans: 'desc', specials: 'desc', player: 'desc' };
+        let transferExpandedFilters = { clubId: 'all', playerName: '', sort: 'amount', direction: 'desc' };
 
         function escapeTransferText(value) {
             return String(value ?? '')
@@ -7628,14 +7631,290 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 loanMarkers.some(marker => normalizeTransferFilterText(marker) === 'prestamo');
         }
 
+        function getTransferAmount(transfer) {
+            return Math.max(0, parseFinanceNumber(transfer?.fee ?? transfer?.amount ?? ''));
+        }
+
+        function hasSpecialTransferLabel(transfer) {
+            return [
+                transfer?.fee,
+                transfer?.amount,
+                transfer?.type,
+                transfer?.movementType,
+                transfer?.transferType
+            ].some(label => /\b(gratis|evento|especial|free)\b/.test(normalizeTransferFilterText(label)));
+        }
+
+        function isPaidTransfer(transfer) {
+            return !isTransferLoan(transfer) &&
+                !hasSpecialTransferLabel(transfer) &&
+                getTransferAmount(transfer) > 0;
+        }
+
+        function getTransferCategory(transfer) {
+            if (isTransferLoan(transfer)) return 'loans';
+            return isPaidTransfer(transfer) ? 'transfers' : 'specials';
+        }
+
+        function getTransferTimestamp(transfer) {
+            const timestamp = new Date(transfer?.announcedAt || transfer?.createdAt || 0).getTime();
+            return Number.isFinite(timestamp) ? timestamp : 0;
+        }
+
+        function getTransferCategoryItems(transfers, category) {
+            if (category === 'recent') return [...transfers];
+            if (category === 'expensive') return transfers.filter(isPaidTransfer);
+            return transfers.filter(transfer => getTransferCategory(transfer) === category);
+        }
+
+        function getTransferLabel(transfer) {
+            const labels = [
+                transfer?.fee,
+                transfer?.amount,
+                transfer?.type,
+                transfer?.movementType,
+                transfer?.transferType
+            ];
+            const taggedLabel = labels.find(value =>
+                /\b(prestamo|loan|gratis|evento|especial|free)\b/.test(normalizeTransferFilterText(value))
+            );
+            const originalLabel = taggedLabel ?? labels.find(value => String(value ?? '').trim());
+            if (originalLabel !== undefined) return String(originalLabel);
+            return isTransferLoan(transfer) ? 'PRÉSTAMO' : 'Sin monto';
+        }
+
         function getTransferClubName(teamId, fallbackName) {
             const normalizedTeamId = String(teamId ?? '');
             if (normalizedTeamId === FREE_AGENT_TEAM_ID) return 'AGENTE LIBRE';
             return (appState.teams || []).find(team => String(team.id) === normalizedTeamId)?.name || fallbackName;
         }
 
+        function getTransferClub(teamId, fallbackName) {
+            const normalizedTeamId = String(teamId ?? '');
+            if (normalizedTeamId === FREE_AGENT_TEAM_ID) {
+                return { id: FREE_AGENT_TEAM_ID, name: 'AGENTE LIBRE', logo: '' };
+            }
+            return (appState.teams || []).find(team => String(team.id) === normalizedTeamId) ||
+                { id: normalizedTeamId, name: fallbackName, logo: '' };
+        }
+
+        function getTransferClubOptions(transfers) {
+            const clubs = new Map([[FREE_AGENT_TEAM_ID, 'AGENTE LIBRE']]);
+            (appState.teams || []).forEach(team => clubs.set(String(team.id), team.name || 'Equipo'));
+            transfers.forEach(transfer => {
+                if (transfer.fromTeamId) clubs.set(String(transfer.fromTeamId), getTransferClubName(transfer.fromTeamId, 'Origen'));
+                if (transfer.toTeamId) clubs.set(String(transfer.toTeamId), getTransferClubName(transfer.toTeamId, 'Destino'));
+            });
+            return [...clubs.entries()].sort((a, b) => a[1].localeCompare(b[1], 'es'));
+        }
+
+        function renderTransferClubOptions(transfers, selectedClubId) {
+            return '<option value="all">Todos los clubes</option>' +
+                getTransferClubOptions(transfers).map(([id, name]) =>
+                    `<option value="${escapeTransferText(id)}"${String(id) === String(selectedClubId) ? ' selected' : ''}>${escapeTransferText(name)}</option>`
+                ).join('');
+        }
+
+        function getTransferTeamsMarkup(transfer) {
+            const fromTeam = getTransferClub(transfer.fromTeamId, transfer.fromTeamName || 'Origen');
+            const toTeam = getTransferClub(transfer.toTeamId, transfer.toTeamName || 'Destino');
+            const fromLogo = fromTeam.logo || transferPlaceholder(64, fromTeam.name.slice(0, 2).toUpperCase());
+            const toLogo = toTeam.logo || transferPlaceholder(64, toTeam.name.slice(0, 2).toUpperCase());
+            return `
+                <div class="transfer-route">
+                    <div class="transfer-route-club">
+                        <img src="${escapeTransferText(fromLogo)}" referrerpolicy="no-referrer" loading="lazy" class="transfer-team-logo" alt="">
+                        <span title="${escapeTransferText(fromTeam.name)}">${escapeTransferText(fromTeam.name)}</span>
+                    </div>
+                    <i class="fa-solid fa-arrow-right-long text-slate-400"></i>
+                    <div class="transfer-route-club">
+                        <img src="${escapeTransferText(toLogo)}" referrerpolicy="no-referrer" loading="lazy" class="transfer-team-logo" alt="">
+                        <span title="${escapeTransferText(toTeam.name)}">${escapeTransferText(toTeam.name)}</span>
+                    </div>
+                </div>`;
+        }
+
+        function renderTransferCard(transfer) {
+            const playerName = transfer.playerName || 'Jugador';
+            const playerImg = getKnownTransferPlayerImage(transfer) || transferPlaceholder(100, playerName.slice(0, 2).toUpperCase());
+            const playerKey = transfer.playerId
+                ? `id:${transfer.playerId}`
+                : `name:${normalizeTransferFilterText(playerName)}`;
+            const label = getTransferLabel(transfer);
+            const paid = isPaidTransfer(transfer);
+            const badgeClass = paid ? 'transfer-fee-badge' : 'transfer-special-badge';
+            const transferId = escapeTransferText(transfer.id || '');
+            return `
+                <article class="transfer-card p-3 relative group" role="button" tabindex="0" data-player-key="${escapeTransferText(encodeURIComponent(playerKey))}" onclick="openTransferPlayerFromElement(this)" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openTransferPlayerFromElement(this)}">
+                    <div class="transfer-card-main">
+                        <span class="transfer-player-link">
+                            <img src="${escapeTransferText(playerImg)}" referrerpolicy="no-referrer" loading="lazy" decoding="async" class="transfer-avatar" alt="${escapeTransferText(playerName)}" onerror="this.onerror=null;this.src='https://placehold.co/100x100/e2e8f0/64748b?text=?'">
+                            <span class="min-w-0 flex-1">
+                                <span class="transfer-player-name">${escapeTransferText(playerName)}</span>
+                                <span class="mt-1 flex flex-wrap items-center gap-1.5">
+                                    <span class="transfer-time-badge"><span class="transfer-time-dot"></span>${escapeTransferText(formatTransferRelativeTime(transfer.announcedAt || transfer.createdAt))}</span>
+                                    <span class="${badgeClass}" title="${escapeTransferText(label)}">${escapeTransferText(label)}</span>
+                                </span>
+                            </span>
+                        </span>
+                        ${getTransferTeamsMarkup(transfer)}
+                    </div>
+                    ${transfer.id ? `<div class="transfer-card-actions">
+                        <button onclick="event.stopPropagation();editTransfer('${transferId}')" class="transfer-action-edit" title="Editar"><i class="fa-solid fa-pen text-[11px]"></i></button>
+                        <button onclick="event.stopPropagation();deleteTransfer('${transferId}')" class="transfer-action-delete" title="Eliminar"><i class="fa-solid fa-trash text-[11px]"></i></button>
+                    </div>` : ''}
+                </article>`;
+        }
+
+        function sortTransferItems(transfers, direction = 'desc') {
+            return [...transfers].sort((a, b) =>
+                (getTransferTimestamp(a) - getTransferTimestamp(b)) * (direction === 'asc' ? 1 : -1)
+            );
+        }
+
+        function renderTransferCategorySection(category, title, transfers) {
+            const items = getTransferCategoryItems(transfers, category);
+            let displayed = items;
+            if (category === 'expensive') {
+                displayed = [...items].sort((a, b) => getTransferAmount(b) - getTransferAmount(a)).slice(0, 4);
+            } else {
+                displayed = sortTransferItems(items).slice(0, 4);
+            }
+            displayed = sortTransferItems(displayed, transferMarketOrders[category]);
+            const orderLabel = transferMarketOrders[category] === 'desc' ? 'Reciente → Antiguo' : 'Antiguo → Reciente';
+            return `
+                <section class="transfer-market-section">
+                    <div class="transfer-market-section-header" role="button" tabindex="0" onclick="openTransferCategory('${category}')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openTransferCategory('${category}')}">
+                        <div class="min-w-0">
+                            <h3>${title}</h3>
+                            <p>${items.length} ${items.length === 1 ? 'movimiento' : 'movimientos'}</p>
+                        </div>
+                        <div class="transfer-market-section-actions">
+                            <button type="button" class="transfer-order-button" onclick="event.stopPropagation();toggleTransferMarketOrder('${category}')" title="Cambiar orden">${orderLabel}</button>
+                            <button type="button" class="transfer-view-all" onclick="event.stopPropagation();openTransferCategory('${category}')">Ver todos <span aria-hidden="true">→</span></button>
+                        </div>
+                    </div>
+                    <div class="transfer-market-section-list">
+                        ${displayed.length ? displayed.map(renderTransferCard).join('') : '<p class="transfer-section-empty">No hay movimientos en esta categoría con los filtros actuales.</p>'}
+                    </div>
+                </section>`;
+        }
+
+        function renderTransferExpandedView(transfers) {
+            const expanded = document.getElementById('transfer-expanded-view');
+            if (!expanded) return;
+            const category = transferMarketView.category;
+            const titles = { recent: 'Más recientes', expensive: 'Los más caros', loans: 'Préstamos', specials: 'Especiales' };
+            const title = titles[category] || 'Movimientos';
+            const normalizedPlayerName = normalizeTransferFilterText(transferExpandedFilters.playerName);
+            const items = getTransferCategoryItems(transfers, category).filter(transfer => {
+                const matchesClub = transferExpandedFilters.clubId === 'all' ||
+                    String(transfer.fromTeamId ?? '') === transferExpandedFilters.clubId ||
+                    String(transfer.toTeamId ?? '') === transferExpandedFilters.clubId;
+                const matchesPlayer = !normalizedPlayerName ||
+                    normalizeTransferFilterText(transfer.playerName || 'Jugador').includes(normalizedPlayerName);
+                return matchesClub && matchesPlayer;
+            });
+            let ordered;
+            if (category === 'expensive' && transferExpandedFilters.sort === 'amount') {
+                ordered = [...items].sort((a, b) =>
+                    (getTransferAmount(b) - getTransferAmount(a)) * (transferExpandedFilters.direction === 'asc' ? -1 : 1)
+                );
+            } else {
+                ordered = sortTransferItems(items, transferExpandedFilters.direction);
+            }
+            const directionLabel = transferExpandedFilters.direction === 'desc'
+                ? 'Reciente → Antiguo'
+                : 'Antiguo → Reciente';
+            expanded.innerHTML = `
+                <div class="transfer-subview-heading">
+                    <button type="button" class="transfer-back-button" onclick="backToTransferMarket()"><i class="fa-solid fa-arrow-left"></i> Volver al mercado</button>
+                    <div><h3>${title}</h3><span>${ordered.length} ${ordered.length === 1 ? 'movimiento' : 'movimientos'}</span></div>
+                </div>
+                <div class="transfer-filter-bar transfer-expanded-controls">
+                    <select class="transfer-filter-control" aria-label="Filtrar por club" onchange="updateTransferExpandedFilter('clubId', this.value)">${renderTransferClubOptions(transfers, transferExpandedFilters.clubId)}</select>
+                    <input class="transfer-filter-control" type="search" aria-label="Buscar jugador" placeholder="Buscar jugador..." value="${escapeTransferText(transferExpandedFilters.playerName)}" oninput="updateTransferExpandedFilter('playerName', this.value)">
+                    ${category === 'expensive' ? `<select class="transfer-filter-control" aria-label="Ordenar por" onchange="updateTransferExpandedFilter('sort', this.value)">
+                        <option value="amount"${transferExpandedFilters.sort === 'amount' ? ' selected' : ''}>Mayor monto</option>
+                        <option value="date"${transferExpandedFilters.sort === 'date' ? ' selected' : ''}>Fecha</option>
+                    </select>` : ''}
+                    <button type="button" class="transfer-order-button" onclick="toggleTransferExpandedOrder()">${directionLabel}</button>
+                </div>
+                <div class="transfer-expanded-list">
+                    ${ordered.length ? ordered.map(renderTransferCard).join('') : '<p class="transfer-section-empty">No hay movimientos con esos filtros.</p>'}
+                </div>`;
+        }
+
+        function getTransferPlayerIdentity(transfer) {
+            return transfer?.playerId
+                ? `id:${transfer.playerId}`
+                : `name:${normalizeTransferFilterText(transfer?.playerName || 'Jugador')}`;
+        }
+
+        function renderTransferPlayerView(transfers) {
+            const playerView = document.getElementById('transfer-player-view');
+            if (!playerView) return;
+            const focused = transfers.find(transfer => getTransferPlayerIdentity(transfer) === transferMarketView.playerKey);
+            if (!focused) {
+                playerView.innerHTML = '<button type="button" class="transfer-back-button" onclick="backToTransferMarket()"><i class="fa-solid fa-arrow-left"></i> Volver</button><p class="transfer-section-empty">No se encontró el jugador.</p>';
+                return;
+            }
+            const playerName = focused.playerName || 'Jugador';
+            const playerId = focused.playerId;
+            const playerTransfers = transfers.filter(transfer =>
+                (playerId && transfer.playerId === playerId) ||
+                normalizeTransferFilterText(transfer.playerName || '') === normalizeTransferFilterText(playerName)
+            );
+            const latest = sortTransferItems(playerTransfers, 'desc')[0] || focused;
+            const currentRosterPlayer = getAllTransferPlayers().find(player =>
+                (playerId && player.id === playerId) ||
+                normalizeTransferFilterText(player.name) === normalizeTransferFilterText(playerName)
+            );
+            const currentClub = currentRosterPlayer
+                ? { id: currentRosterPlayer.teamId, name: currentRosterPlayer.teamName, logo: (appState.teams || []).find(team => String(team.id) === String(currentRosterPlayer.teamId))?.logo || '' }
+                : latest.toTeamId
+                    ? getTransferClub(latest.toTeamId, 'Club actual')
+                    : getTransferClub(latest.fromTeamId, 'Club actual');
+            const previousClub = getTransferClub(latest.fromTeamId, 'Sin club anterior');
+            const currentLogo = currentClub.logo || transferPlaceholder(64, currentClub.name.slice(0, 2).toUpperCase());
+            const previousLogo = previousClub.logo || transferPlaceholder(64, previousClub.name.slice(0, 2).toUpperCase());
+            const playerImg = getKnownTransferPlayerImage(focused) || transferPlaceholder(120, playerName.slice(0, 2).toUpperCase());
+            const maxAmount = Math.max(0, ...playerTransfers.filter(isPaidTransfer).map(getTransferAmount));
+            const history = sortTransferItems(playerTransfers, transferMarketOrders.player);
+            const lastType = isTransferLoan(latest) ? 'Préstamo' : isPaidTransfer(latest) ? 'Traspaso' : 'Especial';
+            const previousText = latest.fromTeamId ? previousClub.name : 'Sin club anterior';
+            playerView.innerHTML = `
+                <button type="button" class="transfer-back-button" onclick="backToTransferMarket()"><i class="fa-solid fa-arrow-left"></i> Volver</button>
+                <section class="transfer-player-profile">
+                    <img src="${escapeTransferText(playerImg)}" alt="${escapeTransferText(playerName)}" class="transfer-profile-avatar" onerror="this.onerror=null;this.src='https://placehold.co/120x120/e2e8f0/64748b?text=?'">
+                    <div class="transfer-profile-main"><span class="transfer-profile-eyebrow">Carta de Mercado</span><h3>${escapeTransferText(playerName)}</h3>
+                        <div class="transfer-profile-clubs">
+                            <div><span>Club actual</span><img src="${escapeTransferText(currentLogo)}" alt=""><strong>${escapeTransferText(currentClub.name)}</strong></div>
+                            <div><span>Club anterior</span><img src="${escapeTransferText(previousLogo)}" alt=""><strong>${escapeTransferText(previousText)}</strong></div>
+                        </div>
+                    </div>
+                </section>
+                <section class="transfer-player-stats">
+                    <div><span>Movimientos registrados</span><strong>${playerTransfers.length}</strong></div>
+                    <div><span>Mayor monto alcanzado</span><strong>${maxAmount > 0 ? `${maxAmount.toLocaleString('es-ES')} M€` : 'Sin monto'}</strong></div>
+                    <div><span>Último movimiento</span><strong>${lastType}</strong></div>
+                </section>
+                <section class="transfer-history">
+                    <div class="transfer-history-heading"><h4>Historial de transferencias</h4>
+                        <button type="button" class="transfer-order-button" onclick="toggleTransferPlayerOrder()">${transferMarketOrders.player === 'desc' ? 'Reciente → Antiguo' : 'Antiguo → Reciente'}</button>
+                    </div>
+                    <ol>${history.map(transfer => {
+                        const label = getTransferLabel(transfer);
+                        const paid = isPaidTransfer(transfer);
+                        return `<li><span class="transfer-timeline-dot"></span><div class="transfer-history-route">${getTransferTeamsMarkup(transfer)}</div>
+                            <div class="transfer-history-meta"><span class="${paid ? 'transfer-fee-badge' : 'transfer-special-badge'}">${escapeTransferText(label)}</span>
+                            <time>${escapeTransferText(new Date(getTransferTimestamp(transfer)).toLocaleString('es-ES'))}</time></div></li>`;
+                    }).join('')}</ol>
+                </section>`;
+        }
+
         window.setTransferTypeFilter = function(type) {
-            if (!['all', 'transfers', 'loans'].includes(type)) return;
+            if (!['all', 'transfers', 'loans', 'specials'].includes(type)) return;
             transferFilters.type = type;
             renderTransfers();
         };
@@ -7651,6 +7930,75 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             renderTransfers();
         };
 
+        window.openTransferCategory = function(category) {
+            if (!['recent', 'expensive', 'loans', 'specials'].includes(category)) return;
+            transferMarketView = { ...transferMarketView, screen: 'expanded', category };
+            transferExpandedFilters = {
+                clubId: transferFilters.clubId,
+                playerName: transferFilters.playerName,
+                sort: category === 'expensive' ? 'amount' : 'date',
+                direction: 'desc'
+            };
+            renderTransfers();
+        };
+
+        window.backToTransferMarket = function() {
+            if (transferMarketView.screen === 'player') {
+                transferMarketView.screen = transferMarketView.returnScreen;
+                transferMarketView.category = transferMarketView.returnCategory;
+            } else {
+                transferMarketView.screen = 'market';
+                transferMarketView.category = '';
+            }
+            renderTransfers();
+        };
+
+        window.openTransferPlayerFromElement = function(element) {
+            if (!element?.dataset?.playerKey) return;
+            const playerKey = decodeURIComponent(element.dataset.playerKey);
+            transferMarketView = {
+                ...transferMarketView,
+                screen: 'player',
+                playerKey,
+                returnScreen: transferMarketView.screen,
+                returnCategory: transferMarketView.category
+            };
+            renderTransfers();
+        };
+
+        window.toggleTransferMarketOrder = function(category) {
+            transferMarketOrders[category] = transferMarketOrders[category] === 'desc' ? 'asc' : 'desc';
+            renderTransfers();
+        };
+
+        window.updateTransferExpandedFilter = function(key, value) {
+            if (!['clubId', 'playerName', 'sort'].includes(key)) return;
+            const searchInput = key === 'playerName' ? document.activeElement : null;
+            const selectionStart = searchInput?.selectionStart;
+            const selectionEnd = searchInput?.selectionEnd;
+            transferExpandedFilters[key] = value;
+            if (key === 'sort' && value === 'amount') transferExpandedFilters.direction = 'desc';
+            renderTransfers();
+            if (key === 'playerName') {
+                const nextInput = document.querySelector('#transfer-expanded-view input[aria-label="Buscar jugador"]');
+                nextInput?.focus();
+                if (Number.isInteger(selectionStart) && Number.isInteger(selectionEnd)) {
+                    nextInput?.setSelectionRange(selectionStart, selectionEnd);
+                }
+            }
+        };
+
+        window.toggleTransferExpandedOrder = function() {
+            transferExpandedFilters.direction = transferExpandedFilters.direction === 'desc' ? 'asc' : 'desc';
+            if (transferMarketView.category === 'expensive') transferExpandedFilters.sort = 'date';
+            renderTransfers();
+        };
+
+        window.toggleTransferPlayerOrder = function() {
+            transferMarketOrders.player = transferMarketOrders.player === 'desc' ? 'asc' : 'desc';
+            renderTransfers();
+        };
+
         function renderTransfers() {
             const grid = document.getElementById('transfers-grid');
             const empty = document.getElementById('transfers-empty');
@@ -7659,36 +8007,32 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const nameInput = document.getElementById('transfer-name-filter');
             const count = document.getElementById('transfer-filter-count');
             const clearButton = document.getElementById('clear-transfer-filters');
-            if (!grid || !empty || !appState) return;
+            const marketMain = document.getElementById('transfer-market-main');
+            const expanded = document.getElementById('transfer-expanded-view');
+            const playerView = document.getElementById('transfer-player-view');
+            if (!grid || !empty || !marketMain || !expanded || !playerView || !appState) return;
             populateTransferEditorOptions();
             if (!document.getElementById('transfer-announced-at')?.value && !editingTransferId) {
                 const dateInput = document.getElementById('transfer-announced-at');
                 if (dateInput) dateInput.value = toTransferDatetimeLocal(new Date().toISOString());
             }
 
-            const transfers = [...(appState.transfers || [])].sort((a, b) => new Date(b.announcedAt) - new Date(a.announcedAt));
+            const transfers = [...(appState.transfers || [])];
             const selectedClubId = transferFilters.clubId;
             if (clubSelect) {
-                const clubs = new Map();
-                transfers.forEach(transfer => {
-                    if (transfer.fromTeamId) clubs.set(String(transfer.fromTeamId), getTransferClubName(transfer.fromTeamId, 'Origen'));
-                    if (transfer.toTeamId) clubs.set(String(transfer.toTeamId), getTransferClubName(transfer.toTeamId, 'Destino'));
-                });
-                clubSelect.innerHTML = '<option value="all">Todos los clubes</option>' +
-                    [...clubs.entries()]
-                        .sort((a, b) => a[1].localeCompare(b[1], 'es'))
-                        .map(([id, name]) => `<option value="${escapeTransferText(id)}">${escapeTransferText(name)}</option>`)
-                        .join('');
-                clubSelect.value = clubs.has(selectedClubId) ? selectedClubId : 'all';
+                clubSelect.innerHTML = renderTransferClubOptions(transfers, selectedClubId);
+                const availableClubIds = getTransferClubOptions(transfers).map(([id]) => String(id));
+                clubSelect.value = availableClubIds.includes(String(selectedClubId)) ? selectedClubId : 'all';
                 transferFilters.clubId = clubSelect.value;
             }
             if (nameInput && nameInput.value !== transferFilters.playerName) nameInput.value = transferFilters.playerName;
 
             const normalizedPlayerName = normalizeTransferFilterText(transferFilters.playerName);
             const filteredTransfers = transfers.filter(transfer => {
-                const loan = isTransferLoan(transfer);
+                const category = getTransferCategory(transfer);
                 const matchesType = transferFilters.type === 'all' ||
-                    (transferFilters.type === 'loans' ? loan : !loan);
+                    (transferFilters.type === 'transfers' ? category === 'transfers' :
+                        transferFilters.type === 'loans' ? category === 'loans' : category === 'specials');
                 const matchesClub = transferFilters.clubId === 'all' ||
                     String(transfer.fromTeamId ?? '') === transferFilters.clubId ||
                     String(transfer.toTeamId ?? '') === transferFilters.clubId;
@@ -7700,7 +8044,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 transferFilters.clubId !== 'all' ||
                 Boolean(transferFilters.playerName.trim());
             empty.classList.toggle('hidden', transfers.length !== 0);
-            if (filterEmpty) filterEmpty.classList.toggle('hidden', transfers.length === 0 || filteredTransfers.length !== 0);
+            if (filterEmpty) filterEmpty.classList.add('hidden');
             if (count) count.textContent = `${filteredTransfers.length} de ${transfers.length} movimientos`;
             if (clearButton) clearButton.classList.toggle('hidden', !filtersActive);
 
@@ -7710,44 +8054,21 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 button.setAttribute('aria-pressed', String(active));
             });
 
-            grid.innerHTML = filteredTransfers.map(transfer => {
-                const fromTeam = transfer.fromTeamId === FREE_AGENT_TEAM_ID
-                    ? { name: 'AGENTE LIBRE', logo: transferPlaceholder(64, 'AL') }
-                    : ((appState.teams || []).find(t => t.id === transfer.fromTeamId) || { name: 'Origen', logo: '' });
-                const toTeam = transfer.toTeamId === FREE_AGENT_TEAM_ID
-                    ? { name: 'AGENTE LIBRE', logo: transferPlaceholder(64, 'AL') }
-                    : ((appState.teams || []).find(t => t.id === transfer.toTeamId) || { name: 'Destino', logo: '' });
-                const playerName = transfer.playerName || 'Jugador';
-                const playerImg = getKnownTransferPlayerImage(transfer) || transferPlaceholder(100, playerName.slice(0, 2).toUpperCase());
-                const fromLogo = fromTeam.logo || transferPlaceholder(64, fromTeam.name.slice(0, 2).toUpperCase());
-                const toLogo = toTeam.logo || transferPlaceholder(64, toTeam.name.slice(0, 2).toUpperCase());
-                return `
-                    <div class="transfer-card p-3 flex items-center gap-3 relative group">
-                        <img src="${escapeTransferText(playerImg)}" referrerpolicy="no-referrer" loading="lazy" decoding="async" class="transfer-avatar" alt="${escapeTransferText(playerName)}" onerror="this.onerror=null;this.src='https://placehold.co/100x100/e2e8f0/64748b?text=?'">
-                        <div class="min-w-0 flex-1">
-                            <div class="font-semibold text-slate-700 truncate pr-12">${escapeTransferText(playerName)}</div>
-                            <div class="mt-1 flex flex-wrap items-center gap-1.5">
-                                <span class="transfer-time-badge"><span class="transfer-time-dot"></span>${escapeTransferText(formatTransferRelativeTime(transfer.announcedAt))}</span>
-                                ${transfer.fee ? `<span class="transfer-fee-badge"><i class="fa-solid fa-money-bill-transfer"></i>${escapeTransferText(String(transfer.fee))}</span>` : ''}
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-2 sm:gap-3 shrink-0 pr-1">
-                            <div class="flex flex-col items-center w-[62px]">
-                                <img src="${escapeTransferText(fromLogo)}" referrerpolicy="no-referrer" loading="lazy" decoding="async" class="transfer-team-logo" title="${escapeTransferText(fromTeam.name)}" onerror="this.src='https://placehold.co/64x64/e2e8f0/64748b?text=?'">
-                                <span class="text-[9px] text-slate-400 mt-1 max-w-[62px] truncate">${escapeTransferText(fromTeam.name)}</span>
-                            </div>
-                            <i class="fa-solid fa-arrow-right-long text-slate-800 text-lg"></i>
-                            <div class="flex flex-col items-center w-[62px]">
-                                <img src="${escapeTransferText(toLogo)}" referrerpolicy="no-referrer" loading="lazy" decoding="async" class="transfer-team-logo" title="${escapeTransferText(toTeam.name)}" onerror="this.src='https://placehold.co/64x64/e2e8f0/64748b?text=?'">
-                                <span class="text-[9px] text-slate-400 mt-1 max-w-[62px] truncate">${escapeTransferText(toTeam.name)}</span>
-                            </div>
-                        </div>
-                        <div class="absolute top-2 right-2 flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                            <button onclick="editTransfer('${escapeTransferText(transfer.id)}')" class="w-7 h-7 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 flex items-center justify-center" title="Editar"><i class="fa-solid fa-pen text-[11px]"></i></button>
-                            <button onclick="deleteTransfer('${escapeTransferText(transfer.id)}')" class="w-7 h-7 rounded-full bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center" title="Eliminar"><i class="fa-solid fa-trash text-[11px]"></i></button>
-                        </div>
-                    </div>`;
-            }).join('');
+            marketMain.classList.toggle('hidden', transferMarketView.screen !== 'market');
+            expanded.classList.toggle('hidden', transferMarketView.screen !== 'expanded');
+            playerView.classList.toggle('hidden', transferMarketView.screen !== 'player');
+            if (transferMarketView.screen === 'market') {
+                grid.innerHTML = [
+                    renderTransferCategorySection('recent', 'Más recientes', filteredTransfers),
+                    renderTransferCategorySection('expensive', 'Los más caros', filteredTransfers),
+                    renderTransferCategorySection('loans', 'Préstamos', filteredTransfers),
+                    renderTransferCategorySection('specials', 'Especiales', filteredTransfers)
+                ].join('');
+            } else if (transferMarketView.screen === 'expanded') {
+                renderTransferExpandedView(transfers);
+            } else {
+                renderTransferPlayerView(transfers);
+            }
         }
 
         // --- PREMIOS / PALMARÉS DE JUGADORES ---

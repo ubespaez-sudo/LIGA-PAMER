@@ -858,10 +858,11 @@
                         </div>
                     </div>
 
+                    <div id="transfer-market-main">
                     <div id="transfers-empty" class="hidden text-center py-12 text-slate-400">
                         <i class="fa-solid fa-right-left text-4xl mb-3 opacity-40"></i>
-                        <p class="font-semibold">Todavía no hay traspasos publicados.</p>
-                        <p class="text-xs mt-1">Los nuevos movimientos aparecerán aquí cuando sean publicados.</p>
+                        <p class="font-semibold">Todavía no hay movimientos publicados.</p>
+                        <p class="text-xs mt-1">Los movimientos aparecerán aquí cuando sean publicados.</p>
                     </div>
                     <div id="transfer-filters" class="transfer-filter-bar mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
                         <div class="flex flex-col gap-3">
@@ -869,6 +870,7 @@
                                 <button type="button" data-transfer-type="all" aria-pressed="true" onclick="setTransferTypeFilter('all')" class="transfer-filter-button is-active rounded-lg border px-3 py-2 text-xs font-bold transition-colors">Todos</button>
                                 <button type="button" data-transfer-type="transfers" aria-pressed="false" onclick="setTransferTypeFilter('transfers')" class="transfer-filter-button rounded-lg border px-3 py-2 text-xs font-bold transition-colors">Traspasos</button>
                                 <button type="button" data-transfer-type="loans" aria-pressed="false" onclick="setTransferTypeFilter('loans')" class="transfer-filter-button rounded-lg border px-3 py-2 text-xs font-bold transition-colors">Préstamos</button>
+                                <button type="button" data-transfer-type="specials" aria-pressed="false" onclick="setTransferTypeFilter('specials')" class="transfer-filter-button rounded-lg border px-3 py-2 text-xs font-bold transition-colors">Especiales</button>
                                 <label class="sr-only" for="transfer-club-filter">Filtrar por club</label>
                                 <select id="transfer-club-filter" onchange="updateTransferFilters()" class="transfer-filter-control min-w-[180px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700">
                                     <option value="all">Todos los clubes</option>
@@ -892,7 +894,10 @@
                         <p class="font-semibold">No hay movimientos con esos filtros</p>
                         <p class="mt-1 text-xs text-slate-400">Prueba cambiando o limpiando los filtros.</p>
                     </div>
-                    <div id="transfers-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+                    <div id="transfers-grid" class="transfer-market-grid"></div>
+                    </div>
+                    <section id="transfer-expanded-view" class="hidden"></section>
+                    <section id="transfer-player-view" class="hidden"></section>
                 </div>
             </div>
 
