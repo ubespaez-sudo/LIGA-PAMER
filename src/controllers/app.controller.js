@@ -6915,6 +6915,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         const FREE_AGENT_TEAM_ID = '__free_agent__';
         let editingTransferId = null;
         let pendingTransferImageData = '';
+        let transferFilters = { type: 'all', clubId: 'all', playerName: '' };
 
         function escapeTransferText(value) {
             return String(value ?? '')
@@ -7540,9 +7541,58 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             showToast('Traspaso eliminado y plantilla actualizada');
         };
 
+        function normalizeTransferFilterText(value) {
+            return String(value ?? '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim();
+        }
+
+        function isTransferLoan(transfer) {
+            const loanMarkers = [
+                transfer?.fee,
+                transfer?.amount,
+                transfer?.type,
+                transfer?.movementType,
+                transfer?.transferType
+            ];
+            return transfer?.isLoan === true ||
+                transfer?.loan === true ||
+                loanMarkers.some(marker => normalizeTransferFilterText(marker) === 'prestamo');
+        }
+
+        function getTransferClubName(teamId, fallbackName) {
+            const normalizedTeamId = String(teamId ?? '');
+            if (normalizedTeamId === FREE_AGENT_TEAM_ID) return 'AGENTE LIBRE';
+            return (appState.teams || []).find(team => String(team.id) === normalizedTeamId)?.name || fallbackName;
+        }
+
+        window.setTransferTypeFilter = function(type) {
+            if (!['all', 'transfers', 'loans'].includes(type)) return;
+            transferFilters.type = type;
+            renderTransfers();
+        };
+
+        window.updateTransferFilters = function() {
+            transferFilters.clubId = document.getElementById('transfer-club-filter')?.value || 'all';
+            transferFilters.playerName = document.getElementById('transfer-name-filter')?.value || '';
+            renderTransfers();
+        };
+
+        window.clearTransferFilters = function() {
+            transferFilters = { type: 'all', clubId: 'all', playerName: '' };
+            renderTransfers();
+        };
+
         function renderTransfers() {
             const grid = document.getElementById('transfers-grid');
             const empty = document.getElementById('transfers-empty');
+            const filterEmpty = document.getElementById('transfers-filter-empty');
+            const clubSelect = document.getElementById('transfer-club-filter');
+            const nameInput = document.getElementById('transfer-name-filter');
+            const count = document.getElementById('transfer-filter-count');
+            const clearButton = document.getElementById('clear-transfer-filters');
             if (!grid || !empty || !appState) return;
             populateTransferEditorOptions();
             if (!document.getElementById('transfer-announced-at')?.value && !editingTransferId) {
@@ -7551,8 +7601,50 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             }
 
             const transfers = [...(appState.transfers || [])].sort((a, b) => new Date(b.announcedAt) - new Date(a.announcedAt));
+            const selectedClubId = transferFilters.clubId;
+            if (clubSelect) {
+                const clubs = new Map();
+                transfers.forEach(transfer => {
+                    if (transfer.fromTeamId) clubs.set(String(transfer.fromTeamId), getTransferClubName(transfer.fromTeamId, 'Origen'));
+                    if (transfer.toTeamId) clubs.set(String(transfer.toTeamId), getTransferClubName(transfer.toTeamId, 'Destino'));
+                });
+                clubSelect.innerHTML = '<option value="all">Todos los clubes</option>' +
+                    [...clubs.entries()]
+                        .sort((a, b) => a[1].localeCompare(b[1], 'es'))
+                        .map(([id, name]) => `<option value="${escapeTransferText(id)}">${escapeTransferText(name)}</option>`)
+                        .join('');
+                clubSelect.value = clubs.has(selectedClubId) ? selectedClubId : 'all';
+                transferFilters.clubId = clubSelect.value;
+            }
+            if (nameInput && nameInput.value !== transferFilters.playerName) nameInput.value = transferFilters.playerName;
+
+            const normalizedPlayerName = normalizeTransferFilterText(transferFilters.playerName);
+            const filteredTransfers = transfers.filter(transfer => {
+                const loan = isTransferLoan(transfer);
+                const matchesType = transferFilters.type === 'all' ||
+                    (transferFilters.type === 'loans' ? loan : !loan);
+                const matchesClub = transferFilters.clubId === 'all' ||
+                    String(transfer.fromTeamId ?? '') === transferFilters.clubId ||
+                    String(transfer.toTeamId ?? '') === transferFilters.clubId;
+                const matchesPlayer = !normalizedPlayerName ||
+                    normalizeTransferFilterText(transfer.playerName || 'Jugador').includes(normalizedPlayerName);
+                return matchesType && matchesClub && matchesPlayer;
+            });
+            const filtersActive = transferFilters.type !== 'all' ||
+                transferFilters.clubId !== 'all' ||
+                Boolean(transferFilters.playerName.trim());
             empty.classList.toggle('hidden', transfers.length !== 0);
-            grid.innerHTML = transfers.map(transfer => {
+            if (filterEmpty) filterEmpty.classList.toggle('hidden', transfers.length === 0 || filteredTransfers.length !== 0);
+            if (count) count.textContent = `${filteredTransfers.length} de ${transfers.length} movimientos`;
+            if (clearButton) clearButton.classList.toggle('hidden', !filtersActive);
+
+            document.querySelectorAll('[data-transfer-type]').forEach(button => {
+                const active = button.dataset.transferType === transferFilters.type;
+                button.classList.toggle('is-active', active);
+                button.setAttribute('aria-pressed', String(active));
+            });
+
+            grid.innerHTML = filteredTransfers.map(transfer => {
                 const fromTeam = transfer.fromTeamId === FREE_AGENT_TEAM_ID
                     ? { name: 'AGENTE LIBRE', logo: transferPlaceholder(64, 'AL') }
                     : ((appState.teams || []).find(t => t.id === transfer.fromTeamId) || { name: 'Origen', logo: '' });

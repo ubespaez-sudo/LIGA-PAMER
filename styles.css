@@ -1479,6 +1479,15 @@
         html.dark .transfer-card { background: #1e293b; border-color: #334155; }
         html.dark .transfer-time-badge { background: rgba(244, 63, 94, 0.16); color: #fda4af; }
         html.dark .transfer-fee-badge { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+        .transfer-filter-button { background: white; color: #475569; border-color: #cbd5e1; }
+        .transfer-filter-button:hover { background: #f1f5f9; }
+        .transfer-filter-button.is-active { background: #059669; color: white; border-color: #059669; }
+        html.dark .transfer-filter-bar, html.dark #transfers-filter-empty { background: #0f172a; border-color: #334155; }
+        html.dark .transfer-filter-control { background: #1e293b; border-color: #475569; color: #e2e8f0; }
+        html.dark .transfer-filter-button:not(.is-active) { background: #1e293b; color: #cbd5e1; border-color: #475569; }
+        html.dark .transfer-filter-button:not(.is-active):hover { background: #334155; }
+        html.dark #clear-transfer-filters { background: #1e293b; color: #cbd5e1; border-color: #475569; }
+        html.dark #clear-transfer-filters:hover { background: #334155; }
 
         /* --- ESTILOS DEL MODO OSCURO --- */
         html.dark, html.dark body { background-color: #0f172a; color: #e2e8f0; }
@@ -3016,4 +3025,3 @@ html.dark .tab-content .shadow-sm.bg-white { border-color: #365350 !important; }
     .tab-content { animation: none !important; }
     body > header button, body button { transition-duration: 0s !important; }
 }
-

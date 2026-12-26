@@ -857,6 +857,35 @@
                         <p class="font-semibold">Todavía no hay traspasos publicados.</p>
                         <p class="text-xs mt-1">Los nuevos movimientos aparecerán aquí cuando sean publicados.</p>
                     </div>
+                    <div id="transfer-filters" class="transfer-filter-bar mb-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                        <div class="flex flex-col gap-3">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" data-transfer-type="all" aria-pressed="true" onclick="setTransferTypeFilter('all')" class="transfer-filter-button is-active rounded-lg border px-3 py-2 text-xs font-bold transition-colors">Todos</button>
+                                <button type="button" data-transfer-type="transfers" aria-pressed="false" onclick="setTransferTypeFilter('transfers')" class="transfer-filter-button rounded-lg border px-3 py-2 text-xs font-bold transition-colors">Traspasos</button>
+                                <button type="button" data-transfer-type="loans" aria-pressed="false" onclick="setTransferTypeFilter('loans')" class="transfer-filter-button rounded-lg border px-3 py-2 text-xs font-bold transition-colors">Préstamos</button>
+                                <label class="sr-only" for="transfer-club-filter">Filtrar por club</label>
+                                <select id="transfer-club-filter" onchange="updateTransferFilters()" class="transfer-filter-control min-w-[180px] flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700">
+                                    <option value="all">Todos los clubes</option>
+                                </select>
+                                <label class="sr-only" for="transfer-name-filter">Buscar jugador</label>
+                                <div class="relative min-w-[200px] flex-1">
+                                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                                    <input id="transfer-name-filter" type="search" oninput="updateTransferFilters()" placeholder="Buscar jugador..." class="transfer-filter-control w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-700">
+                                </div>
+                                <button id="clear-transfer-filters" type="button" onclick="clearTransferFilters()" class="hidden rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-100">
+                                    <i class="fa-solid fa-filter-circle-xmark mr-1"></i> Limpiar
+                                </button>
+                            </div>
+                            <div class="flex justify-end">
+                                <span id="transfer-filter-count" class="text-[10px] font-semibold text-slate-400"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="transfers-filter-empty" class="hidden rounded-xl border border-slate-200 bg-slate-50 py-10 text-center text-sm text-slate-500">
+                        <i class="fa-solid fa-filter-circle-xmark mb-2 text-2xl text-emerald-500"></i>
+                        <p class="font-semibold">No hay movimientos con esos filtros</p>
+                        <p class="mt-1 text-xs text-slate-400">Prueba cambiando o limpiando los filtros.</p>
+                    </div>
                     <div id="transfers-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
                 </div>
             </div>
