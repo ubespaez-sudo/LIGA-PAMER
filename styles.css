@@ -2372,13 +2372,17 @@
 
     
         #matchday-select,
-        #matchday-select option {
+        #matchday-select option,
+        #results-team-filter,
+        #results-team-filter option {
             color: #0f172a !important;
             background-color: #f8fafc !important;
             -webkit-text-fill-color: #0f172a !important;
         }
         html.dark #matchday-select,
-        html.dark #matchday-select option {
+        html.dark #matchday-select option,
+        html.dark #results-team-filter,
+        html.dark #results-team-filter option {
             color: #e2e8f0 !important;
             background-color: #1e293b !important;
             -webkit-text-fill-color: #e2e8f0 !important;
@@ -2872,6 +2876,30 @@ html:not(.dark) #qualification-footer { background: #f5f9f5 !important; }
     min-height: 143px;
     gap: 10px;
 }
+#matches-container > .matchday-round-heading,
+#matches-container > .matchday-free-notice {
+    min-height: 0;
+    box-shadow: none !important;
+}
+#matches-container > .matchday-round-heading {
+    margin-top: .5rem;
+    border: 0 !important;
+    border-bottom: 1px solid var(--pya-line) !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+}
+#matches-container > .matchday-round-heading::before,
+#matches-container > .matchday-free-notice::before {
+    display: none;
+}
+#matches-container > .matchday-free-notice {
+    padding: .5rem 1rem;
+    border: 1px solid var(--pya-line) !important;
+    border-radius: 10px !important;
+    background: var(--pya-surface) !important;
+}
+html.dark #matches-container > .matchday-round-heading { color: #b6cdc4 !important; }
+html.dark #matches-container > .matchday-free-notice { color: #9fb5ad !important; }
 #matches-container > div::before {
     content: '';
     position: absolute;

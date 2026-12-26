@@ -29,6 +29,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             disciplinaryCards: []
         };
         let currentMatchday = 1;
+        let selectedResultsTeamId = '';
         let selectedClubTeamId = null;
         let clubSubtab = 'resumen';
         let clubPhaseFilter = 'todos';
@@ -1201,6 +1202,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             if (!rootState) return;
             const league = rootState.leagues.find(l => l.id === leagueId) || rootState.leagues[0];
             if (!league) return;
+            selectedResultsTeamId = '';
 
             rootState.activeLeagueId = league.id;
 
@@ -1929,6 +1931,21 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const resultsLabel = document.getElementById('results-domestic-label');
             if (standingLabel) standingLabel.textContent = activeName;
             if (resultsLabel) resultsLabel.textContent = activeName;
+
+            const teamSelect = document.getElementById('results-team-filter');
+            const clearTeamFilterButton = document.getElementById('results-team-filter-clear');
+            if (teamSelect) {
+                const teams = getActiveDomesticTeams();
+                if (!teams.some(team => team.id === selectedResultsTeamId)) {
+                    selectedResultsTeamId = '';
+                }
+                teamSelect.replaceChildren(new Option('Todos los equipos', ''));
+                teams.forEach(team => teamSelect.add(new Option(team.name, team.id)));
+                teamSelect.value = selectedResultsTeamId;
+            }
+            if (clearTeamFilterButton) {
+                clearTeamFilterButton.classList.toggle('hidden', !selectedResultsTeamId);
+            }
         }
 
         window.switchDomesticLeague = function(competitionId) {
@@ -1941,6 +1958,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const competition = bindDomesticCompetition(appState, competitionId);
             if (!competition) return;
 
+            selectedResultsTeamId = '';
             currentMatchday = 1;
             isEditingFixture = false;
             resetEditButton();
@@ -3049,6 +3067,24 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             renderCurrentMatchday();
         };
 
+        window.handleResultsTeamFilterChange = function(teamId) {
+            const teamSelect = document.getElementById('results-team-filter');
+            const teams = getActiveDomesticTeams();
+            selectedResultsTeamId = teams.some(team => team.id === teamId) ? teamId : '';
+            if (teamSelect) teamSelect.value = selectedResultsTeamId;
+            isEditingFixture = false;
+            resetEditButton();
+            renderMatchdaySelect();
+            renderCurrentMatchday();
+            renderDomesticLeagueControls();
+        };
+
+        window.clearResultsTeamFilter = function() {
+            const teamSelect = document.getElementById('results-team-filter');
+            if (teamSelect) teamSelect.value = '';
+            window.handleResultsTeamFilterChange('');
+        };
+
         window.changeMatchday = function(delta) {
             const select = getResultsMatchdaySelect();
             const rounds = getAvailableMatchdays();
@@ -3088,6 +3124,10 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         window.renderCurrentMatchday = function() {
             const liveMatchdaySelect = getResultsMatchdaySelect();
             if (!liveMatchdaySelect) return;
+            const matchdayNavigation = document.getElementById('matchday-navigation');
+            if (matchdayNavigation) {
+                matchdayNavigation.classList.toggle('hidden', Boolean(selectedResultsTeamId));
+            }
 
             // Si el usuario entra directamente a Resultados, el selector puede
             // seguir vacío aunque los partidos ya existan. Reconstruirlo primero.
@@ -3124,6 +3164,15 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const roundMatches = activeResultsMatches.filter(
                 m => Number(m.round) === Number(currentMatchday)
             );
+            const matchGroups = selectedResultsTeamId
+                ? availableRounds.map(round => ({
+                    round,
+                    matches: activeResultsMatches.filter(match =>
+                        Number(match.round) === round &&
+                        (match.homeId === selectedResultsTeamId || match.awayId === selectedResultsTeamId)
+                    )
+                }))
+                : [{ round: Number(currentMatchday), matches: roundMatches }];
             matchesContainer.innerHTML = '';
 
             const activeCompetition = getActiveResultsCompetition();
@@ -3146,19 +3195,26 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 return;
             }
 
-            const playingTeams = new Set();
-            roundMatches.forEach(m => { playingTeams.add(m.homeId); playingTeams.add(m.awayId); });
-            const restingTeam = domesticTeams.find(t => !playingTeams.has(t.id));
-            
-            if (restingTeam) {
-                let restingText = isEditingFixture ? "Equipo Libre estimado:" : "Equipo Libre esta fecha:";
-                restingTeamContainer.innerHTML = `<div class="flex items-center justify-center gap-3"><i class="fa-solid fa-mug-hot"></i><span>${restingText} <strong>${restingTeam.name}</strong></span><img src="${restingTeam.logo}" class="w-6 h-6 rounded-full inline-block object-contain bg-white"></div>`;
-                restingTeamContainer.className = "mb-4 p-4 bg-emerald-50 rounded-lg text-emerald-800 text-center font-medium border border-emerald-100";
-            } else { restingTeamContainer.innerHTML = ''; }
+            if (selectedResultsTeamId) {
+                restingTeamContainer.innerHTML = '';
+            } else {
+                const playingTeams = new Set();
+                roundMatches.forEach(m => { playingTeams.add(m.homeId); playingTeams.add(m.awayId); });
+                const restingTeam = domesticTeams.find(t => !playingTeams.has(t.id));
+
+                if (restingTeam) {
+                    let restingText = isEditingFixture ? "Equipo Libre estimado:" : "Equipo Libre esta fecha:";
+                    restingTeamContainer.innerHTML = `<div class="flex items-center justify-center gap-3"><i class="fa-solid fa-mug-hot"></i><span>${restingText} <strong>${restingTeam.name}</strong></span><img src="${restingTeam.logo}" class="w-6 h-6 rounded-full inline-block object-contain bg-white"></div>`;
+                    restingTeamContainer.className = "mb-4 p-4 bg-emerald-50 rounded-lg text-emerald-800 text-center font-medium border border-emerald-100";
+                } else { restingTeamContainer.innerHTML = ''; }
+            }
 
             if (isEditingFixture) {
                 actionContainer.innerHTML = `<button onclick="saveFixture()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-colors flex items-center gap-2"><i class="fa-solid fa-check"></i> Confirmar Cruces</button>`;
                 mvpContainer.innerHTML = ''; 
+            } else if (selectedResultsTeamId) {
+                actionContainer.innerHTML = '';
+                mvpContainer.innerHTML = '';
             } else {
                 actionContainer.innerHTML = `<button data-admin-only onclick="saveResults()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-colors flex items-center gap-2"><i class="fa-solid fa-floppy-disk"></i> Guardar Resultados de la Fecha</button>`;
                 
@@ -3181,7 +3237,20 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 `;
             }
 
-            roundMatches.forEach(m => {
+            matchGroups.forEach(group => {
+                if (selectedResultsTeamId) {
+                    const roundHeading = document.createElement('div');
+                    roundHeading.className = 'matchday-round-heading col-span-full mt-2 border-b border-slate-200 pb-2 text-sm font-bold uppercase tracking-wide text-slate-600';
+                    roundHeading.textContent = `Jornada ${group.round}`;
+                    matchesContainer.appendChild(roundHeading);
+                    if (!group.matches.length) {
+                        const freeNotice = document.createElement('div');
+                        freeNotice.className = 'matchday-free-notice col-span-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-slate-500';
+                        freeNotice.textContent = 'Fecha libre';
+                        matchesContainer.appendChild(freeNotice);
+                    }
+                }
+                group.matches.forEach(m => {
                 const home = appState.teams.find(t => t.id === m.homeId) || appState.teams[0];
                 const away = appState.teams.find(t => t.id === m.awayId) || appState.teams[1];
                 const card = document.createElement('div');
@@ -3221,6 +3290,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                     `;
                 }
                 matchesContainer.appendChild(card);
+                });
             });
 
             if(isEditingFixture) { document.querySelectorAll('select[data-fixture-match]').forEach(sel => { sel.addEventListener('change', () => { updateRestingTeamEstimation(); }); }); }
@@ -3245,6 +3315,10 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         };
 
         function updateRestingTeamEstimation() {
+            if (selectedResultsTeamId) {
+                restingTeamContainer.innerHTML = '';
+                return;
+            }
             const selects = document.querySelectorAll('select[data-fixture-match]');
             const selectedTeams = new Set();
             selects.forEach(s => selectedTeams.add(s.value));
@@ -9213,8 +9287,11 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
         window.saveFixture = async function() {
             const selects = document.querySelectorAll('select[data-fixture-match]');
             const matchUpdates = {}; const selectedTeams = new Set(); let hasDuplicates = false;
+            const isTeamFilterActive = Boolean(selectedResultsTeamId);
             selects.forEach(sel => {
-                const teamId = sel.value; if (selectedTeams.has(teamId)) { hasDuplicates = true; } selectedTeams.add(teamId);
+                const teamId = sel.value;
+                if (!isTeamFilterActive && selectedTeams.has(teamId)) { hasDuplicates = true; }
+                selectedTeams.add(teamId);
                 const matchId = sel.dataset.fixtureMatch; const side = sel.dataset.side;
                 if (!matchUpdates[matchId]) matchUpdates[matchId] = {};
                 if (side === 'home') matchUpdates[matchId].homeId = teamId; if (side === 'away') matchUpdates[matchId].awayId = teamId;
@@ -9224,7 +9301,7 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             const competition = getActiveResultsCompetition();
             if (!competition) return;
 
-            competition.matches = (competition.matches || []).map(m => {
+            const updatedMatches = (competition.matches || []).map(m => {
                 if (matchUpdates[m.id]) {
                     const updatedMatch = {
                         ...m,
@@ -9240,9 +9317,31 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
                 return m;
             });
 
+            if (isTeamFilterActive) {
+                const teamsByRound = new Map();
+                for (const match of updatedMatches) {
+                    const round = Number(match.round);
+                    if (!Number.isFinite(round)) continue;
+                    if (!teamsByRound.has(round)) teamsByRound.set(round, new Set());
+                    const teamsInRound = teamsByRound.get(round);
+                    if (match.homeId === match.awayId ||
+                        teamsInRound.has(match.homeId) ||
+                        teamsInRound.has(match.awayId)) {
+                        showToast("⚠️ Hay equipos repetidos en una jornada. Revisa los cruces.");
+                        return;
+                    }
+                    teamsInRound.add(match.homeId);
+                    teamsInRound.add(match.awayId);
+                }
+            }
+
+            competition.matches = updatedMatches;
             bindDomesticCompetition(appState, competition.id);
 
-            await saveToSupabase(); showToast(`Cruces de la Fecha ${currentMatchday} actualizados`);
+            await saveToSupabase();
+            showToast(isTeamFilterActive
+                ? 'Cruces del equipo actualizados'
+                : `Cruces de la Fecha ${currentMatchday} actualizados`);
             isEditingFixture = false; resetEditButton(); renderAll(); 
         };
 
