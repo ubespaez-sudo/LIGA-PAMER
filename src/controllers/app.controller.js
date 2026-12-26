@@ -7541,14 +7541,6 @@ import { createSupabaseClient, getAuth, signInWithPassword, signOut, onAuthState
             showToast('Traspaso eliminado y plantilla actualizada');
         };
 
-        function normalizeTransferFilterText(value) {
-            return String(value ?? '')
-                .normalize('NFD')
-                .replace(/[\u0300-\u036f]/g, '')
-                .toLowerCase()
-                .trim();
-        }
-
         function isTransferLoan(transfer) {
             const loanMarkers = [
                 transfer?.fee,
